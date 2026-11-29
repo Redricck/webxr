@@ -5,7 +5,7 @@ Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser)
 ## Struttura
 - `progetto/`: istruzioni (leggi `00-LEGGIMI`, `01-regole-comuni`, `02-elenco-app`, `03-prossimo-passo`).
 - `comune/`: parti condivise tra le app (`xr-supporto.js`, `controller.js`, `pannello.js`, libreria `lib/three`, dati in `dati/`, `test.html`).
-- `scienze-vr/`: prima app (moduli: molecole, tavola periodica, DNA).
+- `scienze-vr/`: prima app (moduli: molecole, tavola periodica, DNA, acqua).
 - Ogni nuova app: una sua cartella accanto a queste, e una riga in `progetto/02-elenco-app.md`.
 
 ## Regole tecniche
@@ -34,6 +34,7 @@ Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser)
 - Contenuti didattici scritti da Claude, da far controllare a un insegnante: descrizioni delle famiglie (`FAMIGLIE` in `scienze-vr/tavola.js`), mappa DNA->RNA e testi di replicazione/trascrizione (`scienze-vr/dna.js`, `dati/dna.json`), elenco molecole e atomi-esca (`dati/molecole.json`).
 - Modalità sfida (v12): molecole (5 molecole senza formula, 2 punti se senza errori), tavola (5 domande, 2 punti al primo tentativo, 1 al secondo), DNA (stelle in base agli errori). Le stelle migliori sono salvate nel browser (`scienze-vr-progressi`) e mostrate nel menu.
 - Vista "Legami" (v13, `scienze-vr/legami.js`, dentro la tavola periodica): H₂, HCl, H₂O (covalenti) e NaCl, MgO (ionici) con elettroni esterni animati. I numeri vengono da `dati/tavola.json` (livelli, elettronegatività); i testi esplicativi e la scelta dei casi sono scritti da Claude, da far controllare.
+- Modulo 4 "L'acqua" (v1.14, `scienze-vr/acqua.js`, testi in `dati/acqua.json`): dalla bozza di lezione di Riccardo "Bozza Lezione Proprietà Acqua" (.odt). Viste: Paradosso (H₂S gas / H₂O liquida, legami a idrogeno), Coesione, Adesione (menisco), Tensione superficiale (frecce delle forze e risultante, graffetta, insetto), Capillarità (tubi di diametro diverso, tubicino da immergere), Sfida (5 domande sulla tabella riassuntiva). Testi della tabella e del paradosso: dal documento di Riccardo. Scritti da Claude, da controllare: istruzioni nel pannello, "l'acciaio è più denso dell'acqua", "lo xilema è fatto di tubicini sottilissimi", temperatura ambiente = 20 °C. Disegno: angolo di H₂S 92° (solo grafica, valore non verificato); altezze nei tubi ∝ 1/raggio (legge di Jurin, solo qualitativa, nessun numero mostrato).
 - Mai provato sul Pico 4: tutto verificato solo su desktop (Chromium).
 
 ## Interazione in VR (comune/controller.js, comune/mani.js)
@@ -42,7 +43,7 @@ Grilletto = pulsanti e oggetti piccoli; presa laterale = blocchi (molecola inter
 Audio: `comune/audio.js`, tutto generato in codice (musica ambient + effetti), si sblocca al primo gesto. Controller: modelli reali (profili WebXR) copiati in `comune/profili`, mani come sfere (`comune/mani.js`).
 
 ## Stato dei moduli di scienze-vr
-- `molecole.js` (modulo 1), `tavola.js` (modulo 2), `dna.js` (modulo 3), `main.js` (menu VR e collegamento). Pulsanti 3D in `comune/menu.js`.
+- `molecole.js` (modulo 1), `tavola.js` (modulo 2), `dna.js` (modulo 3), `acqua.js` (modulo 4), `main.js` (menu VR e collegamento). Pulsanti 3D in `comune/menu.js`.
 
-## Versione e autore (v1.13)
-Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata da `strumenti/aggiorna-versione.py scienze-vr 1.N`). Autore: Riccardo (solo il nome). Riga discreta "Scienze VR · v1.13 · di Riccardo" in fondo al menu VR, nel pannello Impostazioni e in basso a sinistra nella pagina desktop; pulsante "Info" nelle Impostazioni (autore, versione, licenze).
+## Versione e autore (v1.14)
+Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata da `strumenti/aggiorna-versione.py scienze-vr 1.N`). Autore: Riccardo (solo il nome). Riga discreta "Scienze VR · v1.14 · di Riccardo" in fondo al menu VR, nel pannello Impostazioni e in basso a sinistra nella pagina desktop; pulsante "Info" nelle Impostazioni (autore, versione, licenze).

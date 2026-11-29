@@ -30,3 +30,7 @@
 
 ## Audio
 - Musica di sottofondo ed effetti sono generati in codice con Web Audio (`comune/audio.js`): nessun file audio e nessuna licenza da rispettare.
+
+## Proprietà dell'acqua (scienze-vr/dati/acqua.json)
+- Testi, temperature di ebollizione (H₂O +100 °C, H₂S −60 °C) e angolo di 104,5°: dalla "Bozza Lezione Proprietà Acqua" di Riccardo (documento proprio, uso scolastico).
+- Elettronegatività di H, O, S e gruppo 16: da `scienze-vr/dati/tavola.json` (vedi sopra).

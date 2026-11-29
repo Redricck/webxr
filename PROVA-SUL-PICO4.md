@@ -58,3 +58,11 @@ La rotellina è l'ultimo pulsante di ogni schermata (sotto "3 DNA" nel menu, in 
 
 ## Legami (v13)
 Tavola periodica > pulsante "Legami": scegli H₂, HCl, H₂O, NaCl o MgO, prendi gli atomi, avvicinali e lasciali. Covalente: gli elettroni esterni diventano una coppia condivisa. Ionico: l'elettrone passa all'altro atomo e nascono gli ioni. "Ricomincia" rimette gli atomi sul bancone, "Tavola" torna alla tavola periodica.
+
+## L'acqua (v1.14)
+Nel menu c'è il pulsante **4 L'acqua**. In basso: Paradosso, Coesione, Adesione, Tensione, Capillarità; sotto: Ricentra, Sfida, Menu, rotellina.
+- **Paradosso:** leggi il pannello e premi "Perché?" (a destra del pannello) per andare avanti.
+- **Coesione:** prendi una molecola della goccia col grilletto, tirala e lasciala: torna indietro se è ancora vicina, resta lì se l'hai portata lontano.
+- **Tensione:** prendi una molecola e portala in superficie / in profondità (freccia gialla). Prendi la graffetta (a destra, sul supporto marrone) e lasciala appena sopra l'acqua della vaschetta: galleggia; dall'alto affonda.
+- **Capillarità:** prendi il tubicino "prendimi" e immergi la parte bassa nella vaschetta: l'acqua sale.
+- Da riferire: si leggono le scritte piccole (scale delle temperature, etichette)? La graffetta si appoggia bene col controller? Il modulo è fluido (la goccia ha 19 molecole)?

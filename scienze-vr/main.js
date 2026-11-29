@@ -1,4 +1,4 @@
-// scienze-vr: avvio dell'app. Menu iniziale in VR + modulo 1 (molecole). Gli altri moduli arriveranno nei passi successivi.
+// scienze-vr: avvio dell'app. Menu iniziale in VR + moduli: molecole, tavola periodica (con Legami), DNA, acqua.
 import * as THREE from 'three';
 import { rilevaSupportoXR, creaPulsanteXR } from 'comune/xr-supporto.js';
 import { GestoreControllerXR, ControlliDesktop } from 'comune/controller.js';
@@ -8,7 +8,7 @@ import { Audio } from 'comune/audio.js';
 import { Impostazioni } from 'comune/impostazioni.js';
 import { spostaVerticale } from 'comune/xr-supporto.js';
 // Numero di versione mostrato nel pannello Impostazioni: serve a capire se il visore ha caricato l'ultima pubblicazione
-const VERSIONE = '1.13';
+const VERSIONE = '1.14';
 const AUTORE = 'Riccardo';
 const RIGA_INFO = `Scienze VR · v${VERSIONE} · di ${AUTORE}`;   // unica fonte per menu, impostazioni e pagina
 import { Pulsante3D, premi } from 'comune/menu.js';
@@ -17,12 +17,14 @@ import { ModuloLegami, CASI as CASI_LEGAMI } from './legami.js';
 import { ModuloTavola } from './tavola.js';
 import { ModuloDna } from './dna.js';
 import { creaLaboratorio } from './laboratorio.js';
+import { ModuloAcqua, VISTE_ACQUA, NOMI_VISTE_ACQUA } from './acqua.js';
 
 // --- Dati scientifici (da dataset, vedi comune/dati/LICENZE-DATI.md) ---
 const elementi = await (await fetch('./dati/elementi.json')).json();
 const molecoleNote = await (await fetch('./dati/molecole.json')).json();
 const datiTavola = await (await fetch('./dati/tavola.json')).json();
 const datiDna = await (await fetch('./dati/dna.json')).json();
+const datiAcqua = await (await fetch('./dati/acqua.json')).json();   // testi dalla bozza di lezione di Riccardo
 
 // --- Renderer, scena, camera ---
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -60,9 +62,12 @@ const dna = new ModuloDna(scena, datiDna, pannelloDna);
 const tavola = new ModuloTavola(scena, datiTavola);
 const legami = new ModuloLegami(scena, datiTavola);   // vista "Legami" dentro la tavola periodica
 
+// --- Modulo acqua (proprieta' dell'acqua) ---
+const acqua = new ModuloAcqua(scena, datiAcqua, datiTavola);
+
 // --- Audio: musica ambient + effetti (si sblocca al primo gesto dell'utente) ---
 const audio = new Audio();
-modulo.suoni = audio; dna.suoni = audio; tavola.suoni = audio; legami.suoni = audio;
+modulo.suoni = audio; dna.suoni = audio; tavola.suoni = audio; legami.suoni = audio; acqua.suoni = audio;
 for (const ev of ['pointerdown', 'keydown', 'click']) addEventListener(ev, () => audio.sblocca());   // desktop e pulsante "Entra in VR"
 
 const guida = (html) => { document.getElementById('guida').innerHTML = html; };   // testo di aiuto per il desktop
@@ -90,14 +95,15 @@ titolo.imposta([
 ]);
 titolo.mesh.position.set(0, 1.95, -1.1); gruppoMenu.add(titolo.mesh);
 // Stelle migliori ottenute nelle sfide (salvate nel browser): si vedono nel menu
-const prog = new Impostazioni('scienze-vr-progressi', { molecole: 0, tavola: 0, dna: 0 });
+const prog = new Impostazioni('scienze-vr-progressi', { molecole: 0, tavola: 0, dna: 0, acqua: 0 });
 const stelleTxt = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0);
 const btnMenu = {};
-btnMenu.molecole = pulsante('1  Costruisci la molecola', 0.7, 0.16, new THREE.Vector3(0, 1.55, -1.0), () => apriMolecole('H2O'), gruppoMenu);
-btnMenu.tavola = pulsante('2  Tavola periodica', 0.7, 0.16, new THREE.Vector3(0, 1.35, -1.0), () => apriTavola(), gruppoMenu);
-btnMenu.dna = pulsante('3  DNA', 0.7, 0.16, new THREE.Vector3(0, 1.15, -1.0), () => apriDna(), gruppoMenu);
-const ETICHETTE_MENU = { molecole: '1  Molecole', tavola: '2  Tavola periodica', dna: '3  DNA' };
+btnMenu.molecole = pulsante('1  Costruisci la molecola', 0.7, 0.14, new THREE.Vector3(0, 1.58, -1.0), () => apriMolecole('H2O'), gruppoMenu);
+btnMenu.tavola = pulsante('2  Tavola periodica', 0.7, 0.14, new THREE.Vector3(0, 1.41, -1.0), () => apriTavola(), gruppoMenu);
+btnMenu.dna = pulsante('3  DNA', 0.7, 0.14, new THREE.Vector3(0, 1.24, -1.0), () => apriDna(), gruppoMenu);
+btnMenu.acqua = pulsante('4  L\'acqua', 0.7, 0.14, new THREE.Vector3(0, 1.07, -1.0), () => apriAcqua('paradosso'), gruppoMenu);
+const ETICHETTE_MENU = { molecole: '1  Molecole', tavola: '2  Tavola periodica', dna: '3  DNA', acqua: '4  L\'acqua' };
 function aggiornaMenu() { for (const k of Object.keys(btnMenu)) btnMenu[k].imposta('normale', `${ETICHETTE_MENU[k]}   ${stelleTxt(prog.get(k))}`); }
 function registraStelle(chiave, stelle) { if (stelle > prog.get(chiave)) { prog.imposta(chiave, stelle); aggiornaMenu(); } }
 aggiornaMenu();
@@ -174,6 +180,22 @@ const btnModoDna = pulsante('Replicazione', 0.4, 0.12, new THREE.Vector3(-0.32, 
 dna.alCompleta = (modo, stelle) => registraStelle('dna', stelle);
 pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.78, 0.65, -0.5), () => apriMenu(), gruppoDna, -0.6);
 pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.1, 0.65, -0.5), () => controller.richiediRicentra(), gruppoDna, -0.6);
+
+// Gruppo "acqua": una fila di pulsanti per le viste (paradosso e le 4 proprieta') + fila con Ricentra, Sfida, Menu
+const gruppoAcqua = new THREE.Group(); scena.add(gruppoAcqua);
+const bottoniAcqua = {};
+VISTE_ACQUA.forEach((v, i) => {
+  bottoniAcqua[v] = pulsante(NOMI_VISTE_ACQUA[v], 0.25, 0.12, new THREE.Vector3(-0.54 + i * 0.27, 0.99, -0.6), () => apriAcqua(v), gruppoAcqua, -0.6);
+});
+pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(-0.3, 0.85, -0.55), () => controller.richiediRicentra(), gruppoAcqua, -0.6);
+const btnSfidaAcqua = pulsante('Sfida', 0.24, 0.12, new THREE.Vector3(0, 0.85, -0.55), () => {
+  if (acqua.sfida) { apriAcqua(acqua.vistaPrima || 'paradosso'); return; }
+  acqua.vistaPrima = acqua.vista; acqua.avviaSfida(5);
+  btnSfidaAcqua.imposta('selezionato', 'Esci'); for (const b of Object.values(bottoniAcqua)) b.imposta('normale');
+}, gruppoAcqua, -0.6);
+acqua.alFineSfida = (punti, max) => { registraStelle('acqua', stelleDa(punti, max)); btnSfidaAcqua.imposta('normale', 'Sfida'); };
+pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.3, 0.85, -0.55), () => apriMenu(), gruppoAcqua, -0.6);
+acqua.premibili.forEach((m) => tutti.push(m));   // pulsanti interni del modulo (Perche'?, risposte della sfida)
 
 // --- Impostazioni (rotellina sempre visibile): audio, volumi, posizione, distanza, mani ---
 const imp = new Impostazioni('scienze-vr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0 });
@@ -262,19 +284,20 @@ function aggiungiRotellina(gruppo, pos, inclina = 0, lato = 0.12, testo = '') {
 document.getElementById('impostazioni')?.addEventListener('click', apriImpostazioni);
 
 // Rotellina come ultimo pulsante di ogni schermata
-aggiungiRotellina(gruppoMenu, new THREE.Vector3(0, 0.93, -1.0).sub(gruppoMenu.position), 0, 0.16, 'Impostazioni');   // nel menu: icona + parola
+aggiungiRotellina(gruppoMenu, new THREE.Vector3(0, 0.9, -1.0).sub(gruppoMenu.position), 0, 0.16, 'Impostazioni');   // nel menu: icona + parola
 // Riga discreta con nome, versione e autore in fondo al menu (e nella pagina, vedi index.html)
 const rigaInfoMenu = new PannelloTesto(0.62, 0.06, 768);
 rigaInfoMenu.imposta([{ testo: RIGA_INFO, dimensione: 30, colore: '#9ecbff' }]);
-rigaInfoMenu.mesh.position.set(0, 0.8, -1.0).sub(gruppoMenu.position); gruppoMenu.add(rigaInfoMenu.mesh);
+rigaInfoMenu.mesh.position.set(0, 0.77, -1.0).sub(gruppoMenu.position); gruppoMenu.add(rigaInfoMenu.mesh);
 document.getElementById('info').textContent = RIGA_INFO;
 aggiungiRotellina(gruppoMol, new THREE.Vector3(0.96, 0.85, -0.55), -0.6);
 aggiungiRotellina(gruppoTav, new THREE.Vector3(0.96, 0.85, -0.55), -0.6);
 aggiungiRotellina(gruppoDna, new THREE.Vector3(0.96, 0.65, -0.5), -0.6);
+aggiungiRotellina(gruppoAcqua, new THREE.Vector3(0.5, 0.85, -0.55), -0.6);
 
 function apriDna() {
   if (legami.attivo) chiudiLegami();
-  gruppoMenu.visible = false; gruppoMol.visible = false; gruppoTav.visible = false; gruppoDna.visible = true;
+  gruppoMenu.visible = false; gruppoMol.visible = false; gruppoTav.visible = false; gruppoDna.visible = true; chiudiAcqua();
   modulo.pulisci(); tavola.mostra(false); dna.avvia(dna.modo);
   btnModoDna.imposta('normale', dna.modo === 'replicazione' ? 'Replicazione' : 'Trascrizione RNA');
   vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.4, -0.8), 1.4, 0, 0.12);
@@ -282,7 +305,7 @@ function apriDna() {
 }
 function apriTavola() {
   if (legami.attivo) chiudiLegami();
-  gruppoMenu.visible = false; gruppoMol.visible = false; gruppoTav.visible = true; gruppoDna.visible = false;
+  gruppoMenu.visible = false; gruppoMol.visible = false; gruppoTav.visible = true; gruppoDna.visible = false; chiudiAcqua();
   modulo.pulisci(); dna.pulisci(); tavola.mostra(true);
   btnSfidaTav.imposta('normale', 'Sfida'); btnFamiglie.imposta('normale', 'Famiglie');
   vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.55, -1.0), 1.9, 0, 0.1);
@@ -290,7 +313,7 @@ function apriTavola() {
 }
 function apriMolecole(formula) {
   if (legami.attivo) chiudiLegami();
-  gruppoMenu.visible = false; gruppoMol.visible = true; gruppoTav.visible = false; gruppoDna.visible = false; tavola.mostra(false); dna.pulisci();
+  gruppoMenu.visible = false; gruppoMol.visible = true; gruppoTav.visible = false; gruppoDna.visible = false; tavola.mostra(false); dna.pulisci(); chiudiAcqua();
   vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.3, -0.7), 1.35, 0, 0.23);
   guida('<b>Costruisci la molecola.</b> Trascina un atomo e avvicinalo a un altro per legarli; trascina lo sfondo per ruotare, rotella per lo zoom. Visore: grilletto o presa per afferrare.');
   for (const [f, b] of Object.entries(bottoniMolecola)) b.imposta(f === formula ? 'selezionato' : 'normale');
@@ -300,17 +323,35 @@ function apriMolecole(formula) {
 function apriMenu() {
   if (legami.attivo) chiudiLegami();
   modulo.pulisci(); tavola.mostra(false); dna.pulisci();
-  gruppoMol.visible = false; gruppoTav.visible = false; gruppoDna.visible = false; gruppoMenu.visible = true;
+  gruppoMol.visible = false; gruppoTav.visible = false; gruppoDna.visible = false; gruppoMenu.visible = true; chiudiAcqua();
   vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.4, -1.0), 1.5, 0, 0.1);
   guida('<b>Scienze VR.</b> Scegli un\'attività cliccando il pulsante.');
+}
+function chiudiAcqua() { if (acqua.attivo) acqua.mostra(false); gruppoAcqua.visible = false; }
+const GUIDA_ACQUA = {
+  paradosso: 'Perché l\'acqua è liquida e H₂S no? Leggi il pannello e premi "Perché?". Le linee tratteggiate sono legami a idrogeno.',
+  coesione: 'Trascina una molecola fuori dalla goccia e lasciala: guarda i legami a idrogeno.',
+  adesione: 'Le molecole vicino al vetro si aggrappano alla parete (linee azzurre) e salgono: menisco concavo.',
+  tensione: 'Trascina una molecola: frecce = forze verso le vicine, gialla = risultante. Nella vaschetta appoggia piano la graffetta.',
+  capillarita: 'Trascina il tubicino a destra dentro la vaschetta: l\'acqua sale. Più il tubo è sottile, più sale.',
+};
+function apriAcqua(vista) {
+  if (legami.attivo) chiudiLegami();
+  modulo.pulisci(); tavola.mostra(false); dna.pulisci();
+  gruppoMenu.visible = false; gruppoMol.visible = false; gruppoTav.visible = false; gruppoDna.visible = false; gruppoAcqua.visible = true;
+  acqua.mostra(true); acqua.avvia(vista);
+  for (const [v, b] of Object.entries(bottoniAcqua)) b.imposta(v === vista ? 'selezionato' : 'normale');
+  btnSfidaAcqua.imposta('normale', 'Sfida');
+  vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.32, -0.85), 1.15, 0, 0.12);
+  guida(`<b>L'acqua · ${NOMI_VISTE_ACQUA[vista]}.</b> ${GUIDA_ACQUA[vista]} Visore: grilletto per prendere e premere.`);
 }
 let vistaDesktop = null;   // assegnata sotto, dopo aver creato i controlli desktop
 apriMenu();
 
 // Si puo' afferrare solo gli atomi; i pulsanti si premono (non si afferrano).
-const afferrabili = () => [...modulo.afferrabili, ...dna.afferrabili, ...legami.afferrabili];
-const alAfferra = (o) => (legami.atomi.includes(o) ? legami.alAfferra(o) : dna.pezzi.includes(o) ? dna.alAfferra(o) : modulo.alAfferra(o));
-const alRilascio = (o) => (legami.atomi.includes(o) ? legami.alRilascio(o) : dna.pezzi.includes(o) ? dna.alRilascio(o) : modulo.alRilascio(o));
+const afferrabili = () => [...modulo.afferrabili, ...dna.afferrabili, ...legami.afferrabili, ...acqua.afferrabili];
+const alAfferra = (o) => (acqua.possiede(o) ? acqua.alAfferra(o) : legami.atomi.includes(o) ? legami.alAfferra(o) : dna.pezzi.includes(o) ? dna.alAfferra(o) : modulo.alAfferra(o));
+const alRilascio = (o) => (acqua.possiede(o) ? acqua.alRilascio(o) : legami.atomi.includes(o) ? legami.alRilascio(o) : dna.pezzi.includes(o) ? dna.alRilascio(o) : modulo.alRilascio(o));
 const alPremi = (mesh) => {
   audio.sblocca();
   if (!mesh.userData.nessunSuono && !mesh.userData.elemento) audio.suono('click');   // le caselle della tavola hanno il loro suono
@@ -319,7 +360,7 @@ const alPremi = (mesh) => {
 
 // --- Oggetti grandi spostabili con la presa laterale: schede e blocchi (molecola, elica) ---
 const dentro = (o, radice) => { for (let x = o; x; x = x.parent) if (x === radice) return true; return false; };
-const schede = [pannello.mesh, pannelloDna.mesh, tavola.pannello.mesh];
+const schede = [pannello.mesh, pannelloDna.mesh, tavola.pannello.mesh, acqua.pannello.mesh];
 // Blocchi grandi spostabili con la presa laterale: tutto il menu, la tavola, il modello dell'atomo
 const gruppiBlocco = [gruppoMenu, gruppoImp, tavola.tabella, tavola.atomo];
 // Posizione iniziale di schede e blocchi, per poterli riportare al loro posto con il tasto di ricentramento
@@ -382,11 +423,11 @@ function aggiornaStatoMani() {
   const testo = righe.map((r) => r[0]).join('|');
   if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 40, colore: c }))); }
 }
-renderer.setAnimationLoop((t, frame) => { if (gruppoImp.visible) aggiornaStatoMani(); controller.aggiorna(frame); visuali.aggiorna(frame); modulo.aggiorna(); tavola.aggiorna(t / 1000); legami.aggiorna(t / 1000); dna.aggiorna(t / 1000); renderer.render(scena, camera); });
+renderer.setAnimationLoop((t, frame) => { if (gruppoImp.visible) aggiornaStatoMani(); controller.aggiorna(frame); visuali.aggiorna(frame); modulo.aggiorna(); tavola.aggiorna(t / 1000); legami.aggiorna(t / 1000); dna.aggiorna(t / 1000); acqua.aggiorna(t / 1000); renderer.render(scena, camera); });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
 // Per i test automatici da console / script (non serve all'utente).
-window.__scienzeVr = { audio, titolo, gruppoMenu, bloccoDi, grandi: () => [...schede, titolo.mesh, tavola.atomo, dna.helice], modulo, tavola, dna, apriDna, camera, scena, THREE, tutti, apriMolecole, apriMenu, apriTavola, apriLegami, legami };
+window.__scienzeVr = { audio, titolo, gruppoMenu, bloccoDi, grandi: () => [...schede, titolo.mesh, tavola.atomo, dna.helice], modulo, tavola, dna, apriDna, camera, scena, THREE, tutti, apriMolecole, apriMenu, apriTavola, apriLegami, legami, acqua, apriAcqua };

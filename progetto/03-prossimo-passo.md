@@ -1,7 +1,7 @@
-# Prossimo passo: prova sul Pico 4 e rifiniture
+# Prossimo passo: prova del modulo "L'acqua" sul Pico 4
 
-Fatto: struttura, `test.html`, scienze-vr con menu VR e tre moduli (molecole, tavola periodica, DNA).
+Fatto: struttura, `test.html`, scienze-vr con menu VR e quattro moduli (molecole, tavola periodica, DNA, acqua). Il modulo 4 "L'acqua" (v1.14) viene dalla bozza di lezione di Riccardo sulle proprietà dell'acqua.
 
-Ora tocca a Riccardo: pubblicare le pagine e provarle sul Pico 4 seguendo `PROVA-SUL-PICO4.md`, poi riferire cosa non funziona (leggibilita' del testo, presa degli oggetti, altezza degli elementi, prestazioni).
+Ora tocca a Riccardo: provare il modulo acqua sul Pico 4 seguendo `PROVA-SUL-PICO4.md` (sezione "L'acqua") e far controllare a un insegnante i testi scritti da Claude (elenco in `CLAUDE.md`, "Questioni aperte").
 
-Dopo il riscontro: correggere i problemi, controllare i dati (nomi italiani degli elementi, parametri del DNA, licenza del dataset) e passare ad aggiungere contenuti o una nuova app.
+Dopo il riscontro: correggere i problemi (leggibilità, presa di graffetta e tubicino, prestazioni) e scegliere il prossimo contenuto o una nuova app.
