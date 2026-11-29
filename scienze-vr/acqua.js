@@ -110,8 +110,10 @@ export class ModuloAcqua {
     this.attivo = si;
     for (const o of [this.pannello.mesh, this.linee, this.radice]) o.visible = si;
     this.btnAvanti.mesh.visible = false; this.gruppoRisposte.visible = false;
-    if (!si) { this._pulisci(); this.vista = null; this.sfida = null; }
+    if (!si) { this._pulisci(); this.vista = null; this.sfida = null; this._nascondiFrecce(); }
   }
+
+  _nascondiFrecce() { for (const F of this.frecce) { for (const a of F.vicine) a.visible = false; F.ris.visible = false; } }
 
   _pulisci() {
     for (const m of this.molecole) m.g.parent?.remove(m.g);
@@ -119,7 +121,7 @@ export class ModuloAcqua {
     this.radice.traverse((o) => { if (o.isSprite) o.material.map.dispose(); });
     this.radice.clear();
     for (const f of this.frecce) { f.etichetta = null; f.testo = ''; }
-    this.molecole = []; this.oggetti = []; this.siti = []; this.evidenziate = [];
+    this.molecole = []; this.oggetti = []; this.siti = []; this.evidenziate = []; this._nascondiFrecce?.();
     this.graffetta = null; this.tuboMobile = null; this.insetto = null;
     this.lineeGeo.setDrawRange(0, 0);
     this.btnAvanti.mesh.visible = false;
