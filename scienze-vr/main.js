@@ -8,7 +8,7 @@ import { Audio } from 'comune/audio.js';
 import { Impostazioni } from 'comune/impostazioni.js';
 import { spostaVerticale } from 'comune/xr-supporto.js';
 // Numero di versione mostrato nel pannello Impostazioni: serve a capire se il visore ha caricato l'ultima pubblicazione
-const VERSIONE = '1.14';
+const VERSIONE = '1.15';
 const AUTORE = 'Riccardo';
 const RIGA_INFO = `Scienze VR · v${VERSIONE} · di ${AUTORE}`;   // unica fonte per menu, impostazioni e pagina
 import { Pulsante3D, premi } from 'comune/menu.js';
@@ -185,17 +185,17 @@ pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.1, 0.65, -0.5), () => contr
 const gruppoAcqua = new THREE.Group(); scena.add(gruppoAcqua);
 const bottoniAcqua = {};
 VISTE_ACQUA.forEach((v, i) => {
-  bottoniAcqua[v] = pulsante(NOMI_VISTE_ACQUA[v], 0.25, 0.12, new THREE.Vector3(-0.54 + i * 0.27, 0.99, -0.6), () => apriAcqua(v), gruppoAcqua, -0.6);
+  bottoniAcqua[v] = pulsante(NOMI_VISTE_ACQUA[v], 0.22, 0.12, new THREE.Vector3(-0.6 + i * 0.24, 0.99, -0.6), () => apriAcqua(v), gruppoAcqua, -0.6);
 });
 pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(-0.3, 0.85, -0.55), () => controller.richiediRicentra(), gruppoAcqua, -0.6);
 const btnSfidaAcqua = pulsante('Sfida', 0.24, 0.12, new THREE.Vector3(0, 0.85, -0.55), () => {
   if (acqua.sfida) { apriAcqua(acqua.vistaPrima || 'paradosso'); return; }
-  acqua.vistaPrima = acqua.vista; acqua.avviaSfida(5);
+  acqua.vistaPrima = acqua.vista; acqua.avviaSfida(6);
   btnSfidaAcqua.imposta('selezionato', 'Esci'); for (const b of Object.values(bottoniAcqua)) b.imposta('normale');
 }, gruppoAcqua, -0.6);
 acqua.alFineSfida = (punti, max) => { registraStelle('acqua', stelleDa(punti, max)); btnSfidaAcqua.imposta('normale', 'Sfida'); };
 pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.3, 0.85, -0.55), () => apriMenu(), gruppoAcqua, -0.6);
-acqua.premibili.forEach((m) => tutti.push(m));   // pulsanti interni del modulo (Perche'?, risposte della sfida)
+acqua.vibra = (o, intensita, ms) => controller.vibraOggetto(o, intensita, ms);   // vibrazione del controller che tiene l'oggetto
 
 // --- Impostazioni (rotellina sempre visibile): audio, volumi, posizione, distanza, mani ---
 const imp = new Impostazioni('scienze-vr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0 });
@@ -329,11 +329,12 @@ function apriMenu() {
 }
 function chiudiAcqua() { if (acqua.attivo) acqua.mostra(false); gruppoAcqua.visible = false; }
 const GUIDA_ACQUA = {
-  paradosso: 'Perché l\'acqua è liquida e H₂S no? Leggi il pannello e premi "Perché?". Le linee tratteggiate sono legami a idrogeno.',
+  paradosso: 'Perché l\'acqua è liquida e H₂S no? Trascina la manopola rossa (o premi ◀ ▶) per scaldare; "Legami H" spegne i legami a idrogeno.',
   coesione: 'Trascina una molecola fuori dalla goccia e lasciala: guarda i legami a idrogeno.',
   adesione: 'Le molecole vicino al vetro si aggrappano alla parete (linee azzurre) e salgono: menisco concavo.',
-  tensione: 'Trascina una molecola: frecce = forze verso le vicine, gialla = risultante. Nella vaschetta appoggia piano la graffetta.',
-  capillarita: 'Trascina il tubicino a destra dentro la vaschetta: l\'acqua sale. Più il tubo è sottile, più sale.',
+  tensione: 'Trascina una molecola: frecce = forze verso le vicine, gialla = risultante. Nella vaschetta appoggia piano la graffetta, poi prova il sapone.',
+  moneta: 'Trascina il contagocce sopra la moneta (o premi "Goccia"): conta le gocce prima che trabocchi.',
+  capillarita: 'Prima indovina, poi guarda i tubi. Poi trascina tubicino, carta o zolletta dentro la vaschetta.',
 };
 function apriAcqua(vista) {
   if (legami.attivo) chiudiLegami();
@@ -383,14 +384,14 @@ function bloccoDi(colpito) {
 const visuali = creaVisualiInput(renderer, scena);     // modelli dei controller / mani in VR
 const controller = new GestoreControllerXR(renderer, scena, afferrabili, {
   onAfferra: (o) => { audio.sblocca(); alAfferra(o); }, onRilascia: alRilascio,
-  premibili: () => tutti, onPremi: alPremi,
+  premibili: () => [...tutti, ...acqua.premibili], onPremi: alPremi,
   grandi: () => [...schede, titolo.mesh, tavola.atomo, dna.helice, sfondoImp], blocco: bloccoDi,
   onRicentra: riportaOggetti,
 });
 aggiornaImp();   // applica le impostazioni salvate (audio, mani, posizione, distanza)
 vistaDesktop = new ControlliDesktop(renderer.domElement, camera, scena, afferrabili, {
   onAfferra: alAfferra, onRilascia: alRilascio,
-  premibili: () => tutti, onPremi: alPremi,
+  premibili: () => [...tutti, ...acqua.premibili], onPremi: alPremi,
   bersaglio: new THREE.Vector3(0, 1.3, -0.7),
   attivo: () => !renderer.xr.isPresenting,
 });

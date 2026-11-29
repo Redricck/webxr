@@ -327,6 +327,12 @@ export class GestoreControllerXR {
     o.quaternion.copy(qc.invert().multiply(nuova));
   }
 
+  /** Vibrazione del controller che tiene `oggetto` (se il visore la supporta; altrimenti non fa nulla). */
+  vibraOggetto(oggetto, intensita = 0.3, ms = 30) {
+    const c = this.controller.find((x) => x.userData.tenuto === oggetto);
+    if (c) this._vibra(c, intensita, ms);
+  }
+
   _vibra(c, intensita, ms) {
     const att = c.userData.sorgente?.gamepad?.hapticActuators?.[0];
     if (att && att.pulse) att.pulse(intensita, ms);

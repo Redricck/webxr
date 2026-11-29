@@ -66,3 +66,13 @@ Nel menu c'è il pulsante **4 L'acqua**. In basso: Paradosso, Coesione, Adesione
 - **Tensione:** prendi una molecola e portala in superficie / in profondità (freccia gialla). Prendi la graffetta (a destra, sul supporto marrone) e lasciala appena sopra l'acqua della vaschetta: galleggia; dall'alto affonda.
 - **Capillarità:** prendi il tubicino "prendimi" e immergi la parte bassa nella vaschetta: l'acqua sale.
 - Da riferire: si leggono le scritte piccole (scale delle temperature, etichette)? La graffetta si appoggia bene col controller? Il modulo è fluido (la goccia ha 19 molecole)?
+
+## L'acqua: migliorie (v1.15)
+In basso ora ci sono sei viste: Paradosso, Coesione, Adesione, Tensione, Moneta, Capillarità.
+- **Prima indovina:** prima di alcuni esperimenti il pannello fa una domanda con 3 risposte (pulsanti sotto il testo). L'esperimento parte dopo la risposta.
+- **Paradosso:** prendi il pomello rosso e spostalo a destra (o premi ◀ ▶): a −60 °C le molecole di H₂S si separano, a +100 °C quelle dell'acqua. "Legami H: no" fa comportare l'acqua come H₂S. "Testo ▸" torna al testo della lezione.
+- **Coesione:** "Legami H: no" sfalda la goccia. Tirando una molecola il controller dovrebbe vibrare (legami tesi e rotti).
+- **Tensione:** dopo aver fatto galleggiare la graffetta, premi "Goccia di sapone": graffetta e insetto affondano. "Acqua pulita" ricomincia.
+- **Moneta:** prendi il contagocce e tieni la punta sopra la moneta (o premi "Goccia"). La cupola cresce oltre il bordo, poi trabocca. "Asciuga" ricomincia.
+- **Capillarità:** dopo la domanda i tre tubi si riempiono. Prendi carta, zolletta o tubicino e immergili nella vaschetta.
+- Da riferire: la vibrazione si sente? Il pomello e il contagocce si usano bene col grilletto? I pulsanti delle previsioni si leggono?

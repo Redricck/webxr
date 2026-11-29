@@ -117,7 +117,7 @@ export class Audio {
     o.start(t); o.stop(t + durata + 0.05);
   }
 
-  /** Riproduce un effetto: 'click', 'prendi', 'legame', 'errore', 'successo', 'tick', 'aggancio'. */
+  /** Riproduce un effetto: 'click', 'prendi', 'legame', 'errore', 'successo', 'tick', 'aggancio', 'goccia', 'splash', 'bolle'. */
   suono(nome) {
     if (!this.ctx || !this.musicaAttiva || this.ctx.state !== 'running') return;
     switch (nome) {
@@ -127,6 +127,9 @@ export class Audio {
       case 'legame':   this._nota(523.25, 0, 0.16, 'triangle', 0.2); this._nota(783.99, 0.09, 0.22, 'triangle', 0.2); break;
       case 'aggancio': this._nota(392, 0, 0.12, 'triangle', 0.2); this._nota(587.33, 0.07, 0.2, 'sine', 0.18); break;
       case 'errore':   this._nota(200, 0, 0.28, 'sawtooth', 0.1, null, 120); break;
+      case 'goccia':   this._nota(1400, 0, 0.09, 'sine', 0.16, null, 500); break;              // goccia che cade
+      case 'splash':   [700, 520, 390, 300].forEach((f, k) => this._nota(f, k * 0.04, 0.18, 'triangle', 0.12, null, f * 0.6)); break;
+      case 'bolle':    [500, 760, 620, 900].forEach((f, k) => this._nota(f, k * 0.07, 0.07, 'sine', 0.12, null, f * 1.6)); break;   // bollicine
       case 'successo': [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => this._nota(f, k * 0.12, 0.5, 'triangle', 0.2)); break;
     }
   }
