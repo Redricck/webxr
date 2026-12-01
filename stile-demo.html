@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo stile grafico - scegli A, B o C</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1a2e; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  #guida { position: fixed; top: 0; left: 0; right: 0; padding: 10px 16px; background: rgba(15,26,46,.85); font-size: 15px; z-index: 2; }
+  #guida b { color: #ffd166; }
+  #pulsanti { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; z-index: 2; }
+  .pulsante-xr { font-size: 20px; padding: 14px 24px; border: 0; border-radius: 14px; background: #2f7cf6; color: #fff; cursor: pointer; font-weight: 600; }
+  #fps { position: fixed; left: 10px; bottom: 8px; font-size: 12px; opacity: .7; z-index: 2; }
+</style>
+<!-- Demo per scegliere lo stile grafico. three.js e' locale (comune/lib/three): niente CDN. -->
+<script type="importmap">{ "imports": { "three": "./comune/lib/three/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="guida"><b>Demo stile grafico.</b> Tre "palchi" con la stessa scena in tre stili: <b>A Cartoon</b> (sinistra), <b>B Pastello</b> (centro), <b>C Neon</b> (destra). Mouse: trascina per guardarti intorno, tasti 1 / 2 / 3 per girarti verso A / B / C. Sul visore: "Entra in VR" e gira la testa.</div>
+<div id="pulsanti"></div>
+<div id="fps"></div>
+<script type="module">
+import * as THREE from 'three';
+import { creaPulsanteXR, rilevaSupportoXR } from './comune/xr-supporto.js';
+
+// ---------------------------------------------------------------------------------------------
+// Renderer e scena. Una sola luce emisferica + una direzionale, nessuna ombra dinamica.
+// ---------------------------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scena = new THREE.Scene();
+scena.background = new THREE.Color(0x0f1a2e);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 60);
+camera.position.set(0, 1.5, 0);
+scena.add(new THREE.HemisphereLight(0xffffff, 0x8a8aa0, 1.6));
+const sole = new THREE.DirectionalLight(0xffffff, 1.6); sole.position.set(1.5, 3, 2); scena.add(sole);
+
+// ---------------------------------------------------------------------------------------------
+// Utilita': texture generate in codice (niente file immagine)
+// ---------------------------------------------------------------------------------------------
+function texturaGradiente(colori) {            // sfumatura verticale: colori[0] in alto, ultimo in basso
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  colori.forEach((col, i) => gr.addColorStop(i / (colori.length - 1), col));
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function rettArrotondato(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+/** Scheda 3D con testo: sfondo arrotondato, bordo, titolo e riga di testo. */
+function creaScheda(w, h, o) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w);
+  const g = c.getContext('2d'), s = 14;
+  if (o.ombra) { g.fillStyle = o.ombra; rettArrotondato(g, s + 10, s + 14, c.width - 2 * s - 10, c.height - 2 * s - 10, o.raggio); g.fill(); }
+  rettArrotondato(g, s, s, c.width - 2 * s - 10, c.height - 2 * s - 10, o.raggio);
+  g.fillStyle = o.fondo; g.fill();
+  if (o.bordo) { g.lineWidth = o.spessore; g.strokeStyle = o.bordo; if (o.alone) { g.shadowColor = o.bordo; g.shadowBlur = 24; } g.stroke(); g.shadowBlur = 0; }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `bold ${c.height * 0.30}px ${o.font}`; g.fillStyle = o.titolo; g.fillText(o.testoTitolo, c.width / 2 - 5, c.height * 0.36);
+  g.font = `${c.height * 0.17}px ${o.font}`; g.fillStyle = o.testo; g.fillText(o.testoCorpo, c.width / 2 - 5, c.height * 0.70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+}
+function scrittaPiatta(testo, px, colore, font) {   // scritta senza sfondo (etichetta del palco)
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `bold ${px}px ${font}`; g.fillStyle = colore; g.fillText(testo, 512, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+}
+const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+
+// Gradino di luce per il look cartoon: 3 toni netti (ombra, mezzo, luce).
+const gradino = (() => {
+  const d = new Uint8Array([90, 175, 255]);
+  const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+})();
+
+// ---------------------------------------------------------------------------------------------
+// I tre stili. Ognuno e' una "ricetta": come si fa un materiale, uno sfondo, una scheda, un pulsante.
+// ---------------------------------------------------------------------------------------------
+const STILI = {
+  A: {
+    nome: 'A · Cartoon', sotto: 'colori vivi, 3 toni di luce, contorni scuri',
+    cielo: ['#5ec8ff', '#a8e6ff', '#fff1b8'], terra: 0x7bd88f, piedistallo: 0xffffff, inchiostro: 0x1b2a41,
+    atomi: { O: 0xff5a5f, H: 0xffffff, e: 0xffc93c }, legame: 0xffc93c,
+    materiale: (colore) => new THREE.MeshToonMaterial({ color: colore, gradientMap: gradino }),
+    contorno: true, font: FONT,
+    scheda: { fondo: '#ffffff', bordo: '#1b2a41', spessore: 14, raggio: 70, titolo: '#1b2a41', testo: '#4a5a78', ombra: 'rgba(27,42,65,.35)', testoTitolo: 'Acqua · H₂O', testoCorpo: 'Prendi un atomo e avvicinalo!' },
+    pulsante: 0xff5a5f, labelCol: '#1b2a41',
+  },
+  B: {
+    nome: 'B · Pastello morbido', sotto: 'tinte tenui, forme tonde, niente contorni',
+    cielo: ['#ffe9f0', '#fff1de', '#e6f6ff'], terra: 0xf6e3c8, piedistallo: 0xfff8ef, inchiostro: 0x6b5b73,
+    atomi: { O: 0xff8fa3, H: 0xa8d8f0, e: 0xffd6a5 }, legame: 0xe3d1f0,
+    materiale: (colore) => new THREE.MeshLambertMaterial({ color: colore }),
+    contorno: false, font: '"Segoe UI", system-ui, sans-serif',
+    scheda: { fondo: '#fffaf3', bordo: null, spessore: 0, raggio: 90, titolo: '#6b5b73', testo: '#9b8aa5', ombra: 'rgba(120,90,130,.18)', testoTitolo: 'Acqua · H₂O', testoCorpo: 'Prendi un atomo e avvicinalo' },
+    pulsante: 0xff8fa3, labelCol: '#6b5b73',
+  },
+  C: {
+    nome: 'C · Neon laboratorio', sotto: 'sfondo scuro, colori luminosi, aloni',
+    cielo: ['#04061a', '#0a1236', '#14235a'], terra: 0x0a1028, piedistallo: 0x101a40, inchiostro: 0x000000,
+    atomi: { O: 0xff3dcb, H: 0x19f2e6, e: 0xffd60a }, legame: 0x8fb8ff,
+    materiale: (colore) => new THREE.MeshBasicMaterial({ color: colore }),    // luminoso, non serve nessuna luce
+    contorno: false, alone: true, griglia: true, font: '"Consolas", "Segoe UI", monospace',
+    scheda: { fondo: 'rgba(8,16,48,0.92)', bordo: '#19f2e6', spessore: 8, raggio: 40, alone: true, titolo: '#19f2e6', testo: '#8fb8ff', testoTitolo: 'ACQUA · H₂O', testoCorpo: '> prendi un atomo e avvicinalo' },
+    pulsante: 0x19f2e6, labelCol: '#19f2e6',
+  },
+};
+
+// Sfera con eventuale contorno (guscio rovesciato, un solo oggetto in piu') e alone (guscio trasparente).
+function creaSfera(stile, raggio, colore) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(raggio, 20, 14), stile.materiale(colore)));
+  if (stile.contorno) g.add(new THREE.Mesh(new THREE.SphereGeometry(raggio * 1.07, 16, 12), new THREE.MeshBasicMaterial({ color: stile.inchiostro, side: THREE.BackSide })));
+  if (stile.alone) g.add(new THREE.Mesh(new THREE.SphereGeometry(raggio * 1.35, 14, 10), new THREE.MeshBasicMaterial({ color: colore, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })));
+  return g;
+}
+function creaLegame(stile, a, b, raggio) {      // cilindro tra due punti
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(raggio, raggio, len, 10, 1), stile.materiale(stile.legame));
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  const g = new THREE.Group(); g.add(m);
+  if (stile.contorno) { const o = new THREE.Mesh(new THREE.CylinderGeometry(raggio * 1.35, raggio * 1.35, len * 0.98, 8, 1), new THREE.MeshBasicMaterial({ color: stile.inchiostro, side: THREE.BackSide })); o.position.copy(m.position); o.quaternion.copy(m.quaternion); g.add(o); }
+  return g;
+}
+
+const animati = [];   // cose che si muovono (una funzione per palco)
+
+function creaPalco(chiave, angolo) {
+  const st = STILI[chiave], R = 2.6;
+  const palco = new THREE.Group();
+  palco.position.set(Math.sin(angolo) * R, 0, -Math.cos(angolo) * R);
+  palco.rotation.y = -angolo;                    // il fronte del palco guarda lo spettatore
+  scena.add(palco);
+
+  // Sfondo: pannello curvo con sfumatura di cielo; pavimento tondo; piedistallo.
+  const L = 2.4;
+  const fondale = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.6, 32, 1, true, Math.PI - L / 2, L),
+    new THREE.MeshBasicMaterial({ map: texturaGradiente(st.cielo), side: THREE.BackSide }));
+  fondale.position.y = 1.8; palco.add(fondale);
+  const terra = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), st.materiale(st.terra));
+  terra.rotation.x = -Math.PI / 2; palco.add(terra);
+  if (st.griglia) { const gr = new THREE.GridHelper(2.3, 12, 0x19f2e6, 0x16306a); gr.position.y = 0.005; palco.add(gr); }
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.7, 28), st.materiale(st.piedistallo));
+  ped.position.y = 0.35; palco.add(ped);
+  if (st.contorno) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.67, 0.75, 0.74, 20), new THREE.MeshBasicMaterial({ color: st.inchiostro, side: THREE.BackSide })); o.position.y = 0.35; palco.add(o); }
+  const ombraMolecola = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18 }));
+  ombraMolecola.rotation.x = -Math.PI / 2; ombraMolecola.position.y = 0.705; palco.add(ombraMolecola);   // ombra finta: costa quasi nulla
+
+  // Molecola H2O (angolo 104,5 gradi) che ruota lentamente.
+  const mol = new THREE.Group(); mol.position.set(0, 1.2, 0); palco.add(mol);
+  const O = creaSfera(st, 0.2, st.atomi.O); mol.add(O);
+  const h1 = new THREE.Vector3(Math.sin(0.91) * 0.42, -Math.cos(0.91) * 0.42 * 0.99, 0).multiplyScalar(0.95);
+  const h2 = new THREE.Vector3(-h1.x, h1.y, 0);
+  for (const h of [h1, h2]) {
+    const s = creaSfera(st, 0.13, st.atomi.H); s.position.copy(h); mol.add(s);
+    mol.add(creaLegame(st, new THREE.Vector3(), h, 0.035));
+  }
+  // Tre "elettroni" in orbita: puntini che si muovono, per dare vita alla scena.
+  const orbite = [0, 1, 2].map((i) => { const e = creaSfera(st, 0.045, st.atomi.e); mol.add(e); return { e, fase: i * 2.1 }; });
+
+  // Scheda informativa e pulsante.
+  const scheda = creaScheda(1.1, 0.45, { ...st.scheda, font: st.font });
+  scheda.position.set(0, 2.15, -0.3); palco.add(scheda);
+  const pulsante = new THREE.Group();
+  const corpo = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.07, 28), st.materiale(st.pulsante));
+  pulsante.add(corpo);
+  if (st.contorno) pulsante.add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.08, 20), new THREE.MeshBasicMaterial({ color: st.inchiostro, side: THREE.BackSide })));
+  if (st.alone) pulsante.add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: st.pulsante })));
+  pulsante.position.set(0, 0.74, 0.34); pulsante.rotation.x = 0.0; palco.add(pulsante);
+  const sfera = creaSfera(st, 0.05, 0xffffff); sfera.position.set(0, 0.07, 0); pulsante.add(sfera);
+
+  // Etichetta del palco.
+  const et = scrittaPiatta(st.nome, 78, st.labelCol, FONT); et.position.set(0, 3.1, -1.4); et.scale.setScalar(1.2); palco.add(et);
+  const sotto = scrittaPiatta(st.sotto, 46, st.labelCol, FONT); sotto.position.set(0, 2.85, -1.4); sotto.scale.setScalar(1.2); palco.add(sotto);
+
+  // Piccole nuvolette / stelline sullo sfondo (poche forme semplici).
+  const deco = new THREE.Group(); palco.add(deco);
+  for (let i = 0; i < 6; i++) {
+    const m = chiave === 'C'
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff3dcb : 0x19f2e6 }))
+      : creaSfera(st, 0.1 + (i % 3) * 0.04, chiave === 'A' ? 0xffffff : 0xffffff);
+    const lato = i < 3 ? -1 : 1; m.position.set(lato * (0.95 + (i % 3) * 0.12), 1.0 + (i % 3) * 0.5, -1.45);
+    if (chiave !== 'C') m.scale.set(1.8, 0.8, 0.4);
+    deco.add(m);
+  }
+
+  animati.push((t) => {
+    mol.rotation.y = t * 0.5;
+    for (const o of orbite) { const a = t * 1.6 + o.fase; o.e.position.set(Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.15, Math.sin(a) * 0.5); }
+    pulsante.scale.setScalar(1 + Math.sin(t * 3) * 0.04);
+    deco.position.x = Math.sin(t * 0.2) * 0.1;
+  });
+}
+creaPalco('A', -0.95);
+creaPalco('B', 0);
+creaPalco('C', 0.95);
+
+// ---------------------------------------------------------------------------------------------
+// Controlli desktop: trascinare per guardare, tasti 1/2/3 per girarsi verso un palco.
+// ---------------------------------------------------------------------------------------------
+let yaw = 0, pitch = -0.05, trascina = false;
+renderer.domElement.addEventListener('pointerdown', () => { trascina = true; });
+addEventListener('pointerup', () => { trascina = false; });
+addEventListener('pointermove', (e) => { if (!trascina) return; yaw -= e.movementX * 0.005; pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.005)); });
+addEventListener('keydown', (e) => { const i = { '1': -0.95, '2': 0, '3': 0.95 }[e.key]; if (i !== undefined) { yaw = -i; pitch = -0.05; } });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------------------------------------------------------------------------------------------
+// Ciclo di disegno. Mostra anche i fotogrammi al secondo (utile da confrontare sul visore).
+// ---------------------------------------------------------------------------------------------
+const fpsDiv = document.getElementById('fps'); let nf = 0, t0 = performance.now();
+renderer.setAnimationLoop((ms) => {
+  const t = ms / 1000;
+  if (!renderer.xr.isPresenting) { camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+  for (const f of animati) f(t);
+  renderer.render(scena, camera);
+  nf++; if (performance.now() - t0 > 1000) { fpsDiv.textContent = nf + ' fps' + (renderer.xr.isPresenting ? ' (VR)' : ''); nf = 0; t0 = performance.now(); }
+});
+
+rilevaSupportoXR().then((s) => {
+  const box = document.getElementById('pulsanti');
+  if (s.vr) box.appendChild(creaPulsanteXR(renderer, 'immersive-vr', { funzioniOpzionali: ['local-floor'] }));
+  else box.innerHTML = '<span style="background:rgba(0,0,0,.6);padding:8px 14px;border-radius:10px">VR non disponibile qui: guarda la demo sullo schermo.</span>';
+});
+</script>
+</body>
+</html>
