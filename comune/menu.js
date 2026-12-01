@@ -1,6 +1,7 @@
 // Pulsanti 3D (disegnati su canvas), condivisi da tutte le app. Si premono col raggio del controller
 // o con il mouse (vedi `premibili` / `onPremi` in controller.js). L'azione sta in mesh.userData.azione.
 import * as THREE from 'three';
+import { STILE, PALETTA, css, testoSu } from './stile.js';
 
 // 'disattivo' = non premibile; 'spento' = premibile ma rappresenta una funzione spenta (es. Audio: no)
 // Palette comune dell'app: [colore chiaro in alto, colore scuro in basso, bordo]
@@ -38,7 +39,31 @@ export class Pulsante3D {
     this.disegna();
   }
 
+  /** Disegno con lo stile comune (palette di stile.js): tinta unita tonda, niente contorni. Attivo dopo applicaStile(). */
+  _disegnaStile() {
+    const { canvas } = this, x = canvas.getContext('2d');
+    // stato -> colore di fondo (ruoli della palette). 'spento' = ocra (es. lezioni in sviluppo), 'disattivo' = campo di sola lettura
+    const fondo = { normale: PALETTA.principale, selezionato: PALETTA.natura, disattivo: PALETTA.legame, spento: PALETTA.evidenza }[this.stato] ?? PALETTA.principale;
+    const colTesto = testoSu(fondo);
+    x.clearRect(0, 0, canvas.width, canvas.height);
+    x.fillStyle = css(fondo); x.beginPath(); x.roundRect(3, 3, canvas.width - 6, canvas.height - 6, canvas.height * 0.4); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.16)'; x.beginPath(); x.roundRect(14, 10, canvas.width - 28, canvas.height * 0.38, canvas.height * 0.3); x.fill();   // riflesso morbido
+    if (this.icona === 'ingranaggio' && !this.testo) { this._ingranaggio(x, canvas.width / 2, canvas.height / 2, canvas.height * 0.36, colTesto); this.texture.needsUpdate = true; return; }
+    const spazio = this.icona === 'ingranaggio' ? canvas.height * 0.95 : 0;
+    if (spazio) this._ingranaggio(x, canvas.height * 0.62, canvas.height / 2, canvas.height * 0.27, colTesto);
+    x.fillStyle = colTesto; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const centroX = (spazio + canvas.width) / 2, largaMax = canvas.width - spazio;
+    const righe = this.testo.split('\n');
+    let dim = Math.min(76, (canvas.height * 0.7) / righe.length);
+    x.font = `bold ${dim}px ${STILE.font}`;
+    const larga = Math.max(...righe.map((r) => x.measureText(r).width));
+    if (larga > largaMax * 0.9) { dim *= largaMax * 0.9 / larga; x.font = `bold ${dim}px ${STILE.font}`; }
+    righe.forEach((r, i) => x.fillText(r, centroX, canvas.height / 2 + (i - (righe.length - 1) / 2) * dim * 1.2));
+    this.texture.needsUpdate = true;
+  }
+
   disegna() {
+    if (STILE.interfaccia) return this._disegnaStile();
     const { canvas } = this, x = canvas.getContext('2d');
     const [alto, basso, bordo] = COLORI[this.stato] || COLORI.normale;
     x.clearRect(0, 0, canvas.width, canvas.height);
@@ -67,8 +92,9 @@ export class Pulsante3D {
 }
 
 /** Disegna una rotellina (ingranaggio) bianca: 8 denti attorno a un cerchio con un foro. */
-Pulsante3D.prototype._ingranaggio = function (x, cx, cy, r) {
-  x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3;
+Pulsante3D.prototype._ingranaggio = function (x, cx, cy, r, colore = '#fff') {
+  x.fillStyle = colore;
+  if (!STILE.interfaccia) { x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3; }
   for (let i = 0; i < 8; i++) {
     x.save(); x.translate(cx, cy); x.rotate(i * Math.PI / 4);
     x.fillRect(-r * 0.2, -r * 1.12, r * 0.4, r * 0.45);

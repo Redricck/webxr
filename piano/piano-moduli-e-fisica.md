@@ -66,5 +66,5 @@ Secondo difetto minore: il pannello si apre a 1 m, sopra il menu (a 1,05 m), e i
 
 ## Stato dei passi
 - 0. Rotellina: fatto (scienze-vr v1.16 e nella nuova piattaforma).
-- 1. Piattaforma + DNA: fatto, da provare sul Pico 4 (vedi PROVA-SUL-PICO4.md, sezione "Piattaforma").
+- 1. Piattaforma + DNA (con lo stile grafico, v2.1): fatto, da provare sul Pico 4 (vedi PROVA-SUL-PICO4.md, sezione "Piattaforma").
 - 2-4: dopo la prova.

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo palette: pastello e classica</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1a2e; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  #guida { position: fixed; top: 0; left: 0; right: 0; padding: 10px 16px; background: rgba(15,26,46,.85); font-size: 15px; z-index: 2; }
+  #guida b { color: #ffd166; }
+  #pulsanti { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; z-index: 2; }
+  .pulsante-xr { font-size: 20px; padding: 14px 24px; border: 0; border-radius: 14px; background: #2f7cf6; color: #fff; cursor: pointer; font-weight: 600; }
+  #fps { position: fixed; left: 10px; bottom: 8px; font-size: 12px; opacity: .7; z-index: 2; }
+</style>
+<script type="importmap">{ "imports": { "three": "./comune/lib/three/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="guida"><b>Demo palette.</b> Stesso stile (forme, materiali, luci di <code>comune/stile.js</code>), due palette: <b>Pastello</b> (sinistra) e <b>Classica</b> (destra). Mouse: trascina per guardare, tasti 1 / 2 per girarti. Sul visore: "Entra in VR".</div>
+<div id="pulsanti"></div><div id="fps"></div>
+<script type="module">
+import * as THREE from 'three';
+import { creaPulsanteXR, rilevaSupportoXR } from './comune/xr-supporto.js';
+import { impostaPalette, applicaStile, PALETTA, ELEMENTI, STILE, texturaGradiente, sfera, cilindroTra, pavimento, piedistallo, ombraFinta, scheda, pulsante3D, nuvoletta } from './comune/stile.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scena = new THREE.Scene(); scena.background = new THREE.Color(0x1b2236);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 60); camera.position.set(0, 1.5, 0);
+applicaStile(scena, { nebbia: false });            // luci dello stile (sfondo/nebbia: ogni palco ha il suo cielo)
+
+function etichetta(testo, colore) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 84px ${STILE.font}`; g.fillStyle = colore; g.fillText(testo, 512, 80);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.25), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+}
+
+const animati = [];
+// Un palco costruito SOLO con le funzioni di stile.js, dopo aver scelto la palette.
+function creaPalco(palette, angolo, titolo) {
+  impostaPalette(palette);
+  const R = 2.4, palco = new THREE.Group();
+  palco.position.set(Math.sin(angolo) * R, 0, -Math.cos(angolo) * R); palco.rotation.y = -angolo; scena.add(palco);
+  const L = 2.6;
+  const fondale = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 3.8, 32, 1, true, Math.PI - L / 2, L), new THREE.MeshBasicMaterial({ map: texturaGradiente(), side: THREE.BackSide }));
+  fondale.position.y = 1.9; palco.add(fondale);
+  palco.add(pavimento(1.3));
+  const ped = piedistallo(); ped.position.y = 0.35; palco.add(ped);
+  const om = ombraFinta(); om.position.y = 0.705; palco.add(om);
+  const mol = new THREE.Group(); mol.position.y = 1.2; palco.add(mol);
+  mol.add(sfera(STILE.atomo.grande, ELEMENTI.O));
+  const h1 = new THREE.Vector3(0.33, -0.26, 0), h2 = new THREE.Vector3(-0.33, -0.26, 0);
+  for (const h of [h1, h2]) { const s = sfera(STILE.atomo.medio, ELEMENTI.H); s.position.copy(h); mol.add(s, cilindroTra(new THREE.Vector3(), h)); }
+  const el = [0, 1, 2].map((i) => { const e = sfera(STILE.atomo.piccolo, PALETTA.evidenza); mol.add(e); return { e, f: i * 2.1 }; });
+  const sc = scheda(1.1, 0.45, { titulo: 0, titolo: 'Acqua · H₂O', testo: 'Prendi un atomo e avvicinalo' }); sc.position.set(0, 2.15, -0.4); palco.add(sc);
+  const pu = pulsante3D(); pu.position.set(0, 0.74, 0.34); palco.add(pu);
+  const natura = sfera(0.06, PALETTA.natura); natura.position.set(0.55, 0.78, 0.2); palco.add(natura);   // mostra il terzo colore
+  const et = etichetta(titolo, '#' + PALETTA.inchiostro.toString(16).padStart(6, '0')); et.position.set(0, 3.15, -1.5); palco.add(et);
+  for (let i = 0; i < 4; i++) { const n = nuvoletta(0.1); n.position.set((i < 2 ? -1 : 1) * (1.0 + (i % 2) * 0.15), 1.1 + (i % 2) * 0.6, -1.6); n.material.color.set(0xffffff); palco.add(n); }
+  animati.push((t) => { mol.rotation.y = t * 0.5; for (const o of el) { const a = t * 1.6 + o.f; o.e.position.set(Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.15, Math.sin(a) * 0.5); } pu.scale.setScalar(1 + Math.sin(t * 3) * 0.04); });
+}
+creaPalco('pastello', -0.62, 'Pastello');
+creaPalco('classica', 0.62, 'Classica');
+impostaPalette('classica');
+
+let yaw = 0, pitch = -0.05, trascina = false;
+renderer.domElement.addEventListener('pointerdown', () => { trascina = true; }); addEventListener('pointerup', () => { trascina = false; });
+addEventListener('pointermove', (e) => { if (!trascina) return; yaw -= e.movementX * 0.005; pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.005)); });
+addEventListener('keydown', (e) => { const i = { '1': -0.62, '2': 0.62 }[e.key]; if (i !== undefined) { yaw = -i; pitch = -0.05; } });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const fpsDiv = document.getElementById('fps'); let nf = 0, t0 = performance.now();
+renderer.setAnimationLoop((ms) => {
+  if (!renderer.xr.isPresenting) camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  for (const f of animati) f(ms / 1000);
+  renderer.render(scena, camera);
+  nf++; if (performance.now() - t0 > 1000) { fpsDiv.textContent = nf + ' fps' + (renderer.xr.isPresenting ? ' (VR)' : ''); nf = 0; t0 = performance.now(); }
+});
+rilevaSupportoXR().then((s) => { const b = document.getElementById('pulsanti');
+  if (s.vr) b.appendChild(creaPulsanteXR(renderer, 'immersive-vr', { funzioniOpzionali: ['local-floor'] }));
+  else b.innerHTML = '<span style="background:rgba(0,0,0,.6);padding:8px 14px;border-radius:10px">VR non disponibile qui: guarda la demo sullo schermo.</span>'; });
+</script>
+</body>
+</html>

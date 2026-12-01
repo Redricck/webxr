@@ -1,6 +1,7 @@
 // Pannello di testo 3D (disegnato su un canvas), utile in VR dove non c'e' HTML.
 import * as THREE from 'three';
 import { FONT } from './menu.js';
+import { STILE, PALETTA, css } from './stile.js';
 
 export class PannelloTesto {
   /**
@@ -27,20 +28,28 @@ export class PannelloTesto {
   imposta(righe, sfondo = null) {
     const { ctx, canvas } = this;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Sfondo: sfumatura blu notte con bordo azzurro e una sottile riga di accento in alto
-    const gr = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gr.addColorStop(0, 'rgba(22,34,64,0.92)'); gr.addColorStop(1, 'rgba(10,17,36,0.92)');
-    ctx.fillStyle = sfondo || gr;
-    ctx.beginPath(); ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 36); ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(110,180,255,0.55)'; ctx.stroke();
-    ctx.fillStyle = 'rgba(74,168,255,0.9)'; ctx.beginPath(); ctx.roundRect(36, 10, canvas.width * 0.18, 7, 4); ctx.fill();
+    if (STILE.interfaccia) {
+      // Stile comune: scheda chiara con angoli tondi e ombra morbida, niente contorni
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = STILE.testo.ombraScheda; ctx.beginPath(); ctx.roundRect(14, 18, canvas.width - 18, canvas.height - 18, 48); ctx.fill();
+      ctx.fillStyle = sfondo || STILE.testo.fondoScheda; ctx.beginPath(); ctx.roundRect(4, 4, canvas.width - 18, canvas.height - 18, 48); ctx.fill();
+      if (canvas.height > 200) { ctx.fillStyle = css(PALETTA.principale); ctx.beginPath(); ctx.roundRect(36, 18, canvas.width * 0.14, 8, 4); ctx.fill(); }   // riga d'accento (non nei pannelli bassi)
+    } else {
+      // Sfondo: sfumatura blu notte con bordo azzurro e una sottile riga di accento in alto
+      const gr = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gr.addColorStop(0, 'rgba(22,34,64,0.92)'); gr.addColorStop(1, 'rgba(10,17,36,0.92)');
+      ctx.fillStyle = sfondo || gr;
+      ctx.beginPath(); ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 36); ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(110,180,255,0.55)'; ctx.stroke();
+      ctx.fillStyle = 'rgba(74,168,255,0.9)'; ctx.beginPath(); ctx.roundRect(36, 10, canvas.width * 0.18, 7, 4); ctx.fill();
+    }
     ctx.textBaseline = 'top';
     let y = 40;
     const margine = 40;
     for (const r of righe) {
       const dim = r.dimensione || 44;
       ctx.font = `${r.grassetto ? 'bold ' : ''}${dim}px ${FONT}`;
-      ctx.fillStyle = r.colore || '#ffffff';
+      ctx.fillStyle = r.colore || (STILE.interfaccia ? ((r.grassetto || dim >= 50) ? STILE.testo.titolo : STILE.testo.corpo) : '#ffffff');
       for (const linea of this._vaACapo(r.testo, canvas.width - 2 * margine)) {
         ctx.fillText(linea, margine, y);
         y += dim * 1.25;

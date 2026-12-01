@@ -8,6 +8,7 @@ Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser)
 - CODICE = prime 2 lettere del nome + prime 2 del cognome dell'autore (Riccardo Callà = RICA; Elisabetta Ruffa = ELRU), registrato in `autori.json`. Omonimie: numero (RICA2).
 - Approvazione: la danno Riccardo e il docente richiedente (`stato: revisionata` + `revisione` in `lezione.json`); solo allora la cartella passa da `sviluppo/` a `lezioni/`.
 - Migrate: DNA (`sviluppo/scienze/dna-RICA`). Da migrare: molecole, tavola (con Legami), acqua (docente ELRU). `scienze-vr/` resta l'app funzionante finche' non e' tutto migrato (poi si elimina; il codice delle impostazioni e' duplicato in `main.js` e in `piattaforma.js` solo fino ad allora).
+- Stile grafico: `GUIDA-STILE.md` + `comune/stile.js` (palette classica di default, `?palette=pastello`). Piattaforma v2.1 e lezione DNA allineate; le altre lezioni si allineano mentre le si migra. Nessun colore letterale nelle lezioni: solo ruoli di `PALETTA`/`ELEMENTI`/`RISCONTRO`.
 - Fisica: `fisica.js` (motore) e demo del proiettile in `sviluppo/fisica/`: da fare.
 
 ## Struttura

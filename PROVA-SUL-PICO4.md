@@ -86,3 +86,7 @@ Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` per ora e' vuota 
 - Premi il pulsante: la lezione DNA deve comportarsi come nell'app attuale (pezzi, aggancio, stelle). In basso a destra: Ricentra, Menu, rotellina.
 - Rotellina > **Info**: autore con codice, licenza, "BOZZA: non ancora approvata".
 - Menu: torna al menu e riapri la lezione. Da riferire: i pulsanti e il testo a due righe si leggono? Le impostazioni (altezza, seduto) sono rimaste quelle di prima?
+
+## Stile grafico (piattaforma v2.1, `.../sviluppo.html`)
+Cielo a sfumatura, pavimento tondo beige, pulsanti rosso mattone, schede chiare. In basso la lezione DNA con basi colorate (A verde, T rosso, C ocra, G blu). Provare anche `.../sviluppo.html?palette=pastello`.
+- Da riferire: si leggono bene i testi delle schede e dei pulsanti (seduto, 1-2 m)? Il cielo e il pavimento sono piacevoli o fanno perdere l'orientamento? Il visore e' fluido? Le lettere sulle basi si leggono? I pulsanti rosso mattone si distinguono dal fondo?
