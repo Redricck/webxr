@@ -66,8 +66,5 @@ Una lezione parte sempre da `applicaStile(scena)` (se la piattaforma non lo ha g
 - Su desktop fps stabili; sul Pico 4 verifica che il testo delle schede sia leggibile.
 
 ## Stato
-- `stile-demo.html` mostra le tre direzioni (la B è quella scelta, confermata da Riccardo). `stile-palette-demo.html` mostra le due palette sulla stessa scena.
-- **Piattaforma v2.1 e lezione DNA** (`sviluppo/scienze/dna-RICA`) allineate allo stile (2026-12-01). Palette classica di default; `?palette=pastello` nell'indirizzo della pagina per il pastello.
-- Pulsanti e pannelli della piattaforma (`comune/menu.js`, `comune/pannello.js`) usano la palette solo dopo `applicaStile()` (`STILE.interfaccia`): la vecchia app `scienze-vr` non lo chiama e resta com'era. `stile.js` ha due helper in più: `css(colore)` e `testoSu(colore)`.
-- Colori delle basi del DNA: dai ruoli (A natura, T principale, C evidenza, G secondario, U come T), non dai colori in `dna.json`.
-- Da allineare, migrando: molecole, tavola periodica (con Legami), acqua.
+- `stile-demo.html` mostra le tre direzioni, `stile-palette-demo.html` le due palette.
+- **Non applicato** (decisione di Riccardo, 2026-12-01): la piattaforma e le lezioni usano l'aspetto originale (stanza di laboratorio, pulsanti blu). Questa guida e `comune/stile.js` restano per un eventuale uso futuro. In `stile.js` ci sono anche `css()`, `testoSu()` e il segnale `STILE.interfaccia`, oggi inutilizzati.

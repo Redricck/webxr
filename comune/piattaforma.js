@@ -16,7 +16,7 @@ import { creaVisualiInput } from './mani.js';
 import { Audio } from './audio.js';
 import { Impostazioni } from './impostazioni.js';
 import { Pulsante3D, premi } from './menu.js';
-import { applicaStile, pavimento, STILE, RISCONTRO } from './stile.js';   // stile grafico comune (vedi GUIDA-STILE.md)
+import { creaLaboratorio } from './laboratorio.js';
 
 const AUTORE_PIATTAFORMA = 'Riccardo Callà';
 
@@ -49,11 +49,13 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   renderer.xr.enabled = true;
   document.body.appendChild(renderer.domElement);
   const scena = new THREE.Scene();
-  // Stile comune: palette 'classica' (predefinita) o, con ?palette=pastello nell'indirizzo, 'pastello'. Cielo, nebbia e luci sono fatti da applicaStile.
-  applicaStile(scena, { palette: new URLSearchParams(location.search).get('palette') || undefined });
+  scena.background = new THREE.Color(0x0f1a2e);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50);
   camera.position.set(0, 1.6, 0.6);   // vista desktop; in VR la camera la muove il visore
-  scena.add(pavimento(3));   // pavimento tondo dello stile (al posto della stanza di laboratorio)
+  scena.add(new THREE.HemisphereLight(0xeaf2ff, 0x3a3f58, 1.25));
+  const luce = new THREE.DirectionalLight(0xfff2de, 1.7); luce.position.set(1.5, 3, 2); scena.add(luce);
+  const luceFredda = new THREE.DirectionalLight(0x8fb8ff, 0.5); luceFredda.position.set(-2, 1.5, -1); scena.add(luceFredda);
+  scena.add(creaLaboratorio());   // sfondo comune: stanza di laboratorio
 
   const guida = (html) => { const g = document.getElementById('guida'); if (g) g.innerHTML = html; };   // testo di aiuto per il desktop
   let vistaDesktop = null;
@@ -88,12 +90,12 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const locale = (x, y, z) => new THREE.Vector3(x, y, z).sub(gruppoMenu.position);   // coordinate "di scena" -> locali al menu
   const titolo = new PannelloTesto(1.0, 0.58, 1024);
   titolo.imposta([
-    { testo: inSviluppo ? 'Area sviluppo' : 'Lezioni VR', dimensione: 84, grassetto: true, colore: inSviluppo ? RISCONTRO.avviso : undefined },
-    ...(inSviluppo ? [{ testo: 'Lezioni NON approvate: solo per prove, non per gli studenti', dimensione: 34, colore: RISCONTRO.avviso }] : []),
-    { testo: 'Grilletto: premi un pulsante, prendi un oggetto', dimensione: 34, colore: STILE.testo.corpo },
-    { testo: 'Presa laterale: prendi un blocco o una scheda', dimensione: 34, colore: STILE.testo.corpo },
-    { testo: 'Levetta: avvicina/allontana e ruota. Tasto A/B (X/Y): ricentra', dimensione: 34, colore: STILE.testo.corpo },
-    { testo: 'Mani: pizzica pollice+indice (premi/afferra), pollice+medio (blocchi)', dimensione: 34, colore: RISCONTRO.ok },
+    { testo: inSviluppo ? 'Area sviluppo' : 'Lezioni VR', dimensione: 84, grassetto: true, colore: inSviluppo ? '#ffb24a' : '#ffffff' },
+    ...(inSviluppo ? [{ testo: 'Lezioni NON approvate: solo per prove, non per gli studenti', dimensione: 34, colore: '#ffb24a' }] : []),
+    { testo: 'Grilletto: premi un pulsante, prendi un oggetto', dimensione: 34, colore: '#9ecbff' },
+    { testo: 'Presa laterale: prendi un blocco o una scheda', dimensione: 34, colore: '#9ecbff' },
+    { testo: 'Levetta: avvicina/allontana e ruota. Tasto A/B (X/Y): ricentra', dimensione: 34, colore: '#9ecbff' },
+    { testo: 'Mani: pizzica pollice+indice (premi/afferra), pollice+medio (blocchi)', dimensione: 34, colore: '#7dffc0' },
   ]);
   titolo.mesh.position.copy(locale(0, 1.95, -1.1)); gruppoMenu.add(titolo.mesh);
 
@@ -105,7 +107,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     const dellaMateria = lezioni.filter((l) => l.meta.materia === idMateria);
     if (!dellaMateria.length) continue;
     const intest = new PannelloTesto(0.7, 0.07, 768);
-    intest.imposta([{ testo: (materie.find((m) => m.id === idMateria)?.nome || idMateria).toUpperCase(), dimensione: 38, grassetto: true, colore: RISCONTRO.avviso }]);
+    intest.imposta([{ testo: (materie.find((m) => m.id === idMateria)?.nome || idMateria).toUpperCase(), dimensione: 38, grassetto: true, colore: '#ffd166' }]);
     intest.mesh.position.copy(locale(0, yMenu, -1.0)); gruppoMenu.add(intest.mesh);
     yMenu -= 0.115;
     for (const l of dellaMateria) {
@@ -115,7 +117,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   }
   if (!lezioni.length) {
     const vuoto = new PannelloTesto(0.7, 0.14, 768);
-    vuoto.imposta([{ testo: 'Nessuna lezione in questa area, per ora.', dimensione: 40, colore: STILE.testo.corpo }]);
+    vuoto.imposta([{ testo: 'Nessuna lezione in questa area, per ora.', dimensione: 40, colore: '#9ecbff' }]);
     vuoto.mesh.position.copy(locale(0, yMenu, -1.0)); gruppoMenu.add(vuoto.mesh); yMenu -= 0.15;
   }
   function aggiornaMenu() {
@@ -129,15 +131,15 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   aggiornaMenu();
   // Riga discreta con nome e versione in fondo al menu (e nella pagina, vedi lezioni.html)
   const rigaInfoMenu = new PannelloTesto(0.62, 0.06, 768);
-  rigaInfoMenu.imposta([{ testo: RIGA_INFO, dimensione: 30, colore: STILE.testo.corpo }]);
+  rigaInfoMenu.imposta([{ testo: RIGA_INFO, dimensione: 30, colore: '#9ecbff' }]);
   document.getElementById('info') && (document.getElementById('info').textContent = RIGA_INFO);
 
   // =====================================================================================
   // BARRA FISSA nelle lezioni: Ricentra, Menu, rotellina (le lezioni non devono rifarli)
   // =====================================================================================
   const barra = new THREE.Group(); scena.add(barra); barra.visible = false;
-  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.6, -0.5), () => controller.richiediRicentra(), barra, -0.6);
-  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.6, -0.5), () => tornaAlMenu(), barra, -0.6);
+  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.7, -0.5), () => controller.richiediRicentra(), barra, -0.6);
+  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => tornaAlMenu(), barra, -0.6);
 
   // =====================================================================================
   // IMPOSTAZIONI (rotellina): audio, volumi, posizione, distanza, altezza, input
@@ -190,14 +192,14 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   pressImp('Info', 0.18, 0, 7, () => { aggiornaInfo(); pannelloInfo.mesh.visible = !pannelloInfo.mesh.visible; });
   pressImp('Chiudi', 0.18, 0.2, 7, () => { gruppoImp.visible = false; });
   // Sfondo scuro del pannello (si puo' afferrare ovunque con la presa laterale per spostarlo)
-  // (transparent: true serve solo all'ordine di disegno: lo sfondo sta sotto ai pulsanti ma sopra alle etichette della lezione)
-  const sfondoImp = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 1.42), new THREE.MeshBasicMaterial({ color: new THREE.Color(STILE.testo.fondoScheda), transparent: true }));
+  const sfondoImp = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 1.42), new THREE.MeshBasicMaterial({ color: 0x0b1220, transparent: true, opacity: 0.8 }));
   sfondoImp.position.set(0, 1.26, Z_IMP - 0.01); gruppoImp.add(sfondoImp);
   for (const f of gruppoImp.children) f.position.sub(new THREE.Vector3(0, 1.4, Z_IMP));   // origine del gruppo = centro del pannello
 
   gruppoImp.traverse((o) => { o.renderOrder = 20; });   // il pannello sta sopra a tutto (anche alle etichette delle lezioni, che ignorano la profondita')
-  sfondoImp.renderOrder = 19;   // lo sfondo si disegna sempre prima dei pulsanti (altrimenti, a seconda dell'angolo, i pulsanti piu' lontani lo precedono e ai loro angoli si vede la scena dietro)
 
+  gruppoImp.traverse((o) => { o.renderOrder = 20; });   // il pannello sta sopra a tutto (anche alle etichette delle lezioni, che ignorano la profondita')
+  sfondoImp.renderOrder = 19;   // lo sfondo si disegna sempre prima dei pulsanti (altrimenti, a certi angoli, ai loro angoli si vede la scena dietro)
   // Il pannello si apre davanti allo sguardo, poi resta fermo e si puo' spostare
   const _cp = new THREE.Vector3(), _cq = new THREE.Quaternion(), _dir = new THREE.Vector3();
   function posizionaPannelloImp() {
@@ -220,8 +222,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   pannelloInfo.mesh.position.set(0.82, 0, 0); pannelloInfo.mesh.visible = false; gruppoImp.add(pannelloInfo.mesh);
   pannelloInfo.mesh.renderOrder = 20;
   function aggiornaInfo() {
-    const righe = [{ testo: 'Lezioni VR', dimensione: 58, grassetto: true },
-      { testo: `Versione ${versione} · piattaforma di ${AUTORE_PIATTAFORMA}${inSviluppo ? ' · AREA SVILUPPO' : ''}`, dimensione: 32, colore: STILE.testo.corpo }];
+    const righe = [{ testo: 'Lezioni VR', dimensione: 58, grassetto: true, colore: '#ffd166' },
+      { testo: `Versione ${versione} · piattaforma di ${AUTORE_PIATTAFORMA}${inSviluppo ? ' · AREA SVILUPPO' : ''}`, dimensione: 32, colore: '#cfe2ff' }];
     const m = lezioneAttiva?.meta;
     if (m) {
       righe.push({ testo: m.titolo, dimensione: 46, grassetto: true });
@@ -229,10 +231,10 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
       righe.push({ testo: `${m.materia} · ${m.classe} · ${m.durataMinuti} min · lezione v${m.versione}`, dimensione: 32 });
       righe.push({ testo: `Licenza: ${m.licenza}`, dimensione: 32 });
       const rev = m.stato === 'revisionata' && m.revisione ? `Revisionata da ${m.revisione.da}, ${m.revisione.data}` : 'BOZZA: non ancora approvata';
-      righe.push({ testo: rev, dimensione: 34, grassetto: true, colore: m.stato === 'revisionata' ? RISCONTRO.ok : RISCONTRO.avviso });
-      if (m.note) righe.push({ testo: m.note, dimensione: 28, colore: STILE.testo.corpo });
+      righe.push({ testo: rev, dimensione: 34, grassetto: true, colore: m.stato === 'revisionata' ? '#6fe38a' : '#ffb24a' });
+      if (m.note) righe.push({ testo: m.note, dimensione: 28, colore: '#9ecbff' });
     }
-    righe.push({ testo: 'Nessun tracciamento e nessun account: le impostazioni restano solo in questo browser. Licenze: three.js (MIT); modelli dei controller di webxr-input-profiles (MIT).', dimensione: 26, colore: STILE.testo.corpo });
+    righe.push({ testo: 'Nessun tracciamento e nessun account: le impostazioni restano solo in questo browser. Licenze: three.js (MIT); modelli dei controller di webxr-input-profiles (MIT).', dimensione: 26, colore: '#9ecbff' });
     pannelloInfo.imposta(righe);
   }
   function apriImpostazioni() { gruppoImp.visible = !gruppoImp.visible; if (gruppoImp.visible) posizionaPannelloImp(); }
@@ -244,7 +246,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     return r;
   }
   document.getElementById('impostazioni')?.addEventListener('click', apriImpostazioni);
-  aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.6, -0.5), -0.6);
+  aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.7, -0.5), -0.6);
   aggiungiRotellina(gruppoMenu, locale(0, yMenu - 0.02, -1.0), 0, 0.16, 'Impostazioni');
   rigaInfoMenu.mesh.position.copy(locale(0, yMenu - 0.14, -1.0)); gruppoMenu.add(rigaInfoMenu.mesh);
 
@@ -280,6 +282,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
        *   afferrabili(): array di oggetti piccoli da prendere;  alAfferra(o), alRilascio(o)
        *   premibili(): altri oggetti da premere (oltre ai pulsanti creati con ctx.pulsante);  onPremi(mesh) non serve: parte l'azione
        *   schede: array di pannelli/blocchi spostabili e scalabili con la presa laterale (tornano al posto con Ricentra)
+       *   blocchi: array di gruppi spostabili e scalabili con la presa laterale ma NON puntabili come 'grandi' (es. la tabella periodica); tornano al posto con Ricentra
        *   grandi(): oggetti grandi puntabili;  blocco(colpito): { oggetto, scalabile, ... } per blocchi speciali
        *   riporta(): rimette a posto i propri oggetti al Ricentra
        */
@@ -299,7 +302,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
       lez.modulo = (await import(new URL('lezione.js', l.base).href + `?v=${versione}`)).default;
       await lez.modulo.avvia(ctx);
       // Posizione iniziale di schede e blocchi, per riportarli al loro posto con Ricentra
-      lez.iniziali = (ctx.interazione.schede || []).map((m) => ({ m, p: m.position.clone(), r: m.rotation.clone(), s: m.scale.clone() }));
+      lez.iniziali = [...(ctx.interazione.schede || []), ...(ctx.interazione.blocchi || [])].map((m) => ({ m, p: m.position.clone(), r: m.rotation.clone(), s: m.scale.clone() }));
     } catch (e) {
       console.error(e);
       guida(`<b>Errore nella lezione "${l.meta.titolo}":</b> ${e.message} &nbsp; <a style="color:#fff" href="?r=${Date.now()}">Ricarica senza cache</a>`);
@@ -337,6 +340,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     const speciale = i.blocco?.(colpito); if (speciale) return speciale;
     const scheda = (i.schede || []).find((m) => dentro(colpito, m));
     if (scheda) return { oggetto: scheda, scalabile: true };
+    const bl = (i.blocchi || []).find((m) => dentro(colpito, m));
+    if (bl) return { oggetto: bl, scalabile: true };
     const g = gruppiBlocco.find((x) => dentro(colpito, x));
     return g ? { oggetto: g, scalabile: true } : null;
   }
@@ -377,14 +382,14 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   function aggiornaStatoMani() {
     const sess = renderer.xr.getSession && renderer.xr.getSession();
     let righe;
-    if (!sess) righe = [['Entra in VR per', undefined], ['verificare le mani', undefined], [`v${versione}`, STILE.testo.corpo]];
+    if (!sess) righe = [['Entra in VR per', '#ffffff'], ['verificare le mani', '#ffffff'], [`v${versione}`, '#9ecbff']];
     else {
       const concesso = sess.enabledFeatures ? sess.enabledFeatures.includes('hand-tracking') : null;
       const src = [...sess.inputSources];
       const nMani = src.filter((i) => i.hand).length, nCtrl = src.length - nMani;
-      righe = [[`Mani viste: ${nMani}  Controller: ${nCtrl}`, nMani ? RISCONTRO.ok : RISCONTRO.avviso],
-        [concesso === false ? 'Hand tracking NON concesso' : 'Hand tracking: concesso', concesso === false ? RISCONTRO.errore : undefined],
-        [nMani ? 'Pizzica indice+pollice' : 'Mostra le mani al visore', undefined], [`v${versione}`, STILE.testo.corpo]];
+      righe = [[`Mani viste: ${nMani}  Controller: ${nCtrl}`, nMani ? '#7dff9b' : '#ffd37d'],
+        [concesso === false ? 'Hand tracking NON concesso' : 'Hand tracking: concesso', concesso === false ? '#ff8080' : '#ffffff'],
+        [nMani ? 'Pizzica indice+pollice' : 'Mostra le mani al visore', '#ffffff'], [`v${versione}`, '#9ecbff']];
     }
     const testo = righe.map((r) => r[0]).join('|');
     if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 40, colore: c }))); }

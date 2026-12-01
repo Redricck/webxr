@@ -1,7 +1,6 @@
 // Lezione "DNA: appaia le basi" (ex modulo 3 di scienze-vr), nel formato delle lezioni della piattaforma.
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). Il codice della simulazione e' in dna.js, i dati in dna.json.
 import { PannelloTesto } from 'comune/pannello.js';
-import { PALETTA } from 'comune/stile.js';
 
 let dna = null, pannello = null;
 
@@ -10,9 +9,6 @@ export default {
     const { THREE, scena, gruppo } = ctx;
     const { ModuloDna } = await ctx.importa('./dna.js');
     const dati = await ctx.leggiJson('dna.json');
-    // Colori delle basi dai ruoli della palette (non dal JSON, cosi' seguono la palette scelta): A verde, T rosso, C ocra, G blu; U (RNA) come la T che sostituisce
-    const ruoli = { A: PALETTA.natura, T: PALETTA.principale, C: PALETTA.evidenza, G: PALETTA.secondario, U: PALETTA.principale };
-    for (const [b, col] of Object.entries(ruoli)) if (dati.basi[b]) dati.basi[b].colore = col;
 
     // Pannello del riscontro, a sinistra e girato verso lo studente
     pannello = new PannelloTesto(0.75, 0.7, 1024);

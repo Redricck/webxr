@@ -1,0 +1,15 @@
+{
+  "titolo": "L'acqua e le sue proprietà",
+  "descrizione": "Il paradosso H₂O/H₂S, coesione, adesione, tensione superficiale, moneta e capillarità, con una sfida finale.",
+  "materia": "scienze",
+  "autore": "Elisabetta Ruffa",
+  "codiceAutore": "ELRU",
+  "richiedente": "Elisabetta Ruffa",
+  "classe": "Biennio superiori",
+  "durataMinuti": 15,
+  "versione": "1.0",
+  "licenza": "CC BY-SA 4.0",
+  "stato": "bozza",
+  "revisione": null,
+  "note": "Dalla bozza di lezione 'Proprietà dell'acqua'. Realizzazione tecnica: Riccardo Callà con Claude. Domande, spiegazioni e alcune frasi scritte da Claude: da controllare con la docente."
+}

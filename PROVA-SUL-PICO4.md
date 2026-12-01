@@ -80,13 +80,9 @@ In basso ora ci sono sei viste: Paradosso, Coesione, Adesione, Tensione, Moneta,
 ## Rotellina dopo Ricentra (scienze-vr v1.16)
 Apri `.../scienze-vr/`, entra in VR, apri la rotellina, poi premi **Ricentra** (nel pannello o il tasto A/B). Il pannello deve restare davanti a te (prima finiva ai piedi e spariva). Se lo vedi ancora vuoto, dimmi cosa stavi facendo.
 
-## Piattaforma lezioni, primo passo (v2.0)
-Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` per ora e' vuota perche' nessuna lezione e' approvata).
-- Menu: titolo arancione "Area sviluppo", voce SCIENZE e un pulsante rosato "DNA: appaia le basi" con autore e codice (RICA).
-- Premi il pulsante: la lezione DNA deve comportarsi come nell'app attuale (pezzi, aggancio, stelle). In basso a destra: Ricentra, Menu, rotellina.
+## Piattaforma lezioni (v2.3, `.../sviluppo.html`)
+Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` e' vuota finche' nessuna lezione e' approvata). Aspetto identico a prima (stanza di laboratorio).
+- Menu: quattro pulsanti rosati sotto SCIENZE, con autore e codice (RICA, ELRU): Molecole, Tavola periodica e legami, DNA, L'acqua.
+- Ogni lezione deve comportarsi come in `scienze-vr/`. In basso a destra c'e' la barra comune: **Ricentra, Menu, rotellina**.
 - Rotellina > **Info**: autore con codice, licenza, "BOZZA: non ancora approvata".
-- Menu: torna al menu e riapri la lezione. Da riferire: i pulsanti e il testo a due righe si leggono? Le impostazioni (altezza, seduto) sono rimaste quelle di prima?
-
-## Stile grafico (piattaforma v2.1, `.../sviluppo.html`)
-Cielo a sfumatura, pavimento tondo beige, pulsanti rosso mattone, schede chiare. In basso la lezione DNA con basi colorate (A verde, T rosso, C ocra, G blu). Provare anche `.../sviluppo.html?palette=pastello`.
-- Da riferire: si leggono bene i testi delle schede e dei pulsanti (seduto, 1-2 m)? Il cielo e il pavimento sono piacevoli o fanno perdere l'orientamento? Il visore e' fluido? Le lettere sulle basi si leggono? I pulsanti rosso mattone si distinguono dal fondo?
+- Da riferire: le lezioni funzionano come prima (presa degli atomi, pezzi del DNA, vista Legami, manopola e contagocce dell'acqua)? La barra Ricentra/Menu/rotellina e' raggiungibile da seduto? I pulsanti a due righe del menu si leggono? Le impostazioni (altezza, seduto) sono rimaste quelle di prima? Dopo Ricentra con le impostazioni aperte il pannello resta davanti?

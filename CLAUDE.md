@@ -7,8 +7,9 @@ Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser)
 - Una lezione = cartella `lezioni/<materia>/<nome>-<CODICE>/` (approvate) oppure `sviluppo/<materia>/<nome>-<CODICE>/` (non approvate) con `lezione.json` + `lezione.js` (`export default { avvia(ctx), aggiorna(t), chiudi() }`). Si aggiunge una riga a `catalogo.json` dell'area.
 - CODICE = prime 2 lettere del nome + prime 2 del cognome dell'autore (Riccardo Callà = RICA; Elisabetta Ruffa = ELRU), registrato in `autori.json`. Omonimie: numero (RICA2).
 - Approvazione: la danno Riccardo e il docente richiedente (`stato: revisionata` + `revisione` in `lezione.json`); solo allora la cartella passa da `sviluppo/` a `lezioni/`.
-- Migrate: DNA (`sviluppo/scienze/dna-RICA`). Da migrare: molecole, tavola (con Legami), acqua (docente ELRU). `scienze-vr/` resta l'app funzionante finche' non e' tutto migrato (poi si elimina; il codice delle impostazioni e' duplicato in `main.js` e in `piattaforma.js` solo fino ad allora).
-- Stile grafico: `GUIDA-STILE.md` + `comune/stile.js` (palette classica di default, `?palette=pastello`). Piattaforma v2.1 e lezione DNA allineate; le altre lezioni si allineano mentre le si migra. Nessun colore letterale nelle lezioni: solo ruoli di `PALETTA`/`ELEMENTI`/`RISCONTRO`.
+- Migrate (tutte in `sviluppo/scienze/`, stato bozza): `molecole-RICA`, `tavola-periodica-RICA` (con Legami), `dna-RICA`, `acqua-ELRU` (docente Elisabetta Ruffa; da confermare l'autore). Ogni lezione e' autonoma (propri JSON; `tavola.json` e' duplicato in tavola e acqua). `scienze-vr/` resta l'app funzionante finche' Riccardo non approva la migrazione (poi si elimina; il codice delle impostazioni e' duplicato in `main.js` e in `piattaforma.js` solo fino ad allora).
+- Per gli autori: `GUIDA-AUTORI.md`, `modello-lezione/`, `strumenti/verifica-lezione.py` (controlla `lezione.json`, codici autore, catalogo, stato; da eseguire prima di consegnare).
+- Stile grafico: per ora resta quello originale (stanza di laboratorio, pulsanti blu, `comune/laboratorio.js`). Decisione di Riccardo (2026-12-01): `comune/stile.js` e `GUIDA-STILE.md` restano nel progetto ma NON sono applicati; si useranno solo se lo chiede lui.
 - Fisica: `fisica.js` (motore) e demo del proiettile in `sviluppo/fisica/`: da fare.
 
 ## Struttura

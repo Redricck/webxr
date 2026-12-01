@@ -1,0 +1,15 @@
+{
+  "titolo": "Tavola periodica e legami",
+  "descrizione": "Tavola periodica in 3D con il modello dell'atomo, le famiglie, una sfida e la vista Legami (covalente e ionico).",
+  "materia": "scienze",
+  "autore": "Riccardo Callà",
+  "codiceAutore": "RICA",
+  "richiedente": null,
+  "classe": "Biennio superiori",
+  "durataMinuti": 15,
+  "versione": "1.0",
+  "licenza": "CC BY-SA 4.0",
+  "stato": "bozza",
+  "revisione": null,
+  "note": "Dati degli elementi da Periodic-Table-JSON (CC BY-SA). Nomi italiani, descrizioni delle famiglie e testi dei legami scritti con Claude: da far controllare."
+}

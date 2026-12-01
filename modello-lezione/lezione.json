@@ -1,0 +1,15 @@
+{
+  "titolo": "Titolo della lezione",
+  "descrizione": "Una frase che spiega cosa fa la lezione.",
+  "materia": "scienze",
+  "autore": "Nome Cognome",
+  "codiceAutore": "NOCO",
+  "richiedente": null,
+  "classe": "Biennio superiori",
+  "durataMinuti": 10,
+  "versione": "1.0",
+  "licenza": "CC BY-SA 4.0",
+  "stato": "bozza",
+  "revisione": null,
+  "note": "Scrivi qui eventuali parti da far controllare."
+}

@@ -1,0 +1,47 @@
+{
+  "_fonte": "Testi presi dalla 'Bozza Lezione Proprietà Acqua' (documento .odt di Riccardo, 2026-11-29). Le temperature di ebollizione (H2O +100 °C, H2S -60 °C) e l'angolo di 104,5° vengono da quel documento. Le elettronegatività si leggono da dati/tavola.json.",
+  "titolo": "L'acqua e le sue proprietà",
+  "sottotitolo": "Il paradosso della molecola più comune",
+  "obiettivo": "Scardinare l'idea che l'acqua sia una sostanza \"banale\" solo perché è ovunque. Dal punto di vista chimico-fisico, l'acqua è un'anomalia straordinaria.",
+  "paradosso": [
+    "Se un chimico extraterrestre osservasse la tavola periodica senza aver mai visto la Terra, farebbe una previsione completamente sbagliata: guardando l'ossigeno nel gruppo 16, accanto allo zolfo, concluderebbe che H₂O a temperatura ambiente deve essere un gas, esattamente come l'acido solfidrico (H₂S), che bolle a −60 °C. Invece l'acqua bolle a +100 °C.",
+    "Perché? Tutto nasce da un'asimmetria microscopica: l'ossigeno è molto più elettronegativo dell'idrogeno e la molecola ha una geometria piegata a 104,5°. Questa piccola calamita molecolare crea una rete invisibile e dinamica di legami a idrogeno che tiene unite le molecole come una danza continua.",
+    "Questa \"danza\" genera 4 effetti macroscopici: coesione, adesione, tensione superficiale e capillarità."
+  ],
+  "ebollizione": { "H2O": 100, "H2S": -60 },
+  "angolo_H2O": 104.5,
+  "proprieta": {
+    "coesione": {
+      "nome": "Coesione",
+      "titolo": "Coesione: \"tenersi per mano\"",
+      "obiettivo": "Distinguere le forze tra molecole uguali (coesione) da quelle tra molecole diverse (adesione).",
+      "origine": "Attrazione tramite legami a idrogeno tra molecole d'acqua uguali.",
+      "esempi": ["Formazione di gocce compatte", "Resistenza alla trazione di una colonna d'acqua"],
+      "ruolo": "Mantiene intatta la colonna di linfa grezza nei vasi conduttori delle piante."
+    },
+    "adesione": {
+      "nome": "Adesione",
+      "titolo": "Adesione: \"aggrapparsi\"",
+      "obiettivo": "Distinguere le forze tra molecole diverse (adesione) da quelle tra molecole uguali (coesione), collegandole alla formazione del menisco.",
+      "origine": "Attrazione elettrostatica tra dipoli dell'acqua e superfici polari o cariche.",
+      "esempi": ["Acqua che bagna il vetro", "Formazione del menisco concavo", "Acqua che scorre lungo un filo"],
+      "ruolo": "Ancoraggio delle molecole d'acqua alle pareti cellulari di cellulosa dello xilema."
+    },
+    "tensione": {
+      "nome": "Tensione superficiale",
+      "titolo": "Tensione superficiale: la pelle invisibile dell'acqua",
+      "obiettivo": "Il concetto chiave è lo squilibrio vettoriale delle forze intermolecolari all'interfaccia liquido-aria.",
+      "origine": "Risultante delle forze di coesione rivolta verso l'interno sulle molecole di superficie.",
+      "esempi": ["Insetti che camminano sull'acqua", "Graffetta d'acciaio che galleggia", "Cupola d'acqua sulla moneta"],
+      "ruolo": "Consente lo sviluppo di ecosistemi di superficie (pleuston) e regola gli scambi gassosi negli alveoli (surfactante)."
+    },
+    "capillarita": {
+      "nome": "Capillarità",
+      "titolo": "Capillarità: sfidare la gravità",
+      "obiettivo": "La capillarità unisce tutti i concetti precedenti (adesione, coesione e tensione superficiale) e permette un collegamento diretto con la fisiologia vegetale (risalita della linfa grezza nello xilema).",
+      "origine": "Combinazione di adesione alle pareti, coesione interna e tensione superficiale del menisco.",
+      "esempi": ["Risalita dell'acqua in tubicini sottili", "Risalita dell'acqua nelle zollette di zucchero", "Risalita dell'acqua nella carta assorbente"],
+      "ruolo": "Assorbimento dell'acqua nel terreno poroso (micropori) e distribuzione nei tessuti vegetali."
+    }
+  }
+}

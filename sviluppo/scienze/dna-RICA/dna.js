@@ -7,7 +7,6 @@
 // Modello semplificato: i due filamenti sono sfasati di 150 gradi (come nel DNA reale, dove ci sono
 // solco maggiore e minore) e le dimensioni sono ingrandite.
 import * as THREE from 'three';
-import { PALETTA, STILE, RISCONTRO, materiale, css } from 'comune/stile.js';   // stile comune: colori solo dai ruoli della palette
 
 const N = 12;                        // coppie di basi
 const SCALA = 0.17;                  // metri per ogni nanometro reale (ingrandimento didattico)
@@ -36,9 +35,9 @@ export class ModuloDna {
     this.alCompleta = null;            // (modo, stelle) chiamata quando la doppia elica e' completa
     this._finita = false;
     this.suoni = null;                 // oggetto Audio (opzionale), assegnato dall'app
-    this.geoCil = new THREE.CylinderGeometry(1, 1, 1, 10);
-    this.geoSfera = new THREE.SphereGeometry(1, 20, 14);
-    this.matDorsale = materiale(PALETTA.legame);   // dorsale dello zucchero-fosfato
+    this.geoCil = new THREE.CylinderGeometry(1, 1, 1, 8);
+    this.geoSfera = new THREE.SphereGeometry(1, 14, 10);
+    this.matDorsale = new THREE.MeshStandardMaterial({ color: 0x8fa3b8, roughness: 0.5 });
   }
 
   get afferrabili() { return this.pezzi; }
@@ -71,7 +70,7 @@ export class ModuloDna {
       if (i > 0) this.helice.add(this._cilindro(this.slot[i - 1].p1, s.p1, 0.008, this.matDorsale));
       this.helice.add(this._asta(s.p1, s.m, s.base));
       // Segnaposto trasparente dove andra' il pezzo complementare
-      s.segnaposto = new THREE.Mesh(this.geoSfera, materiale(PALETTA.chiaro));   // sferetta chiara: dove andra' il pezzo
+      s.segnaposto = new THREE.Mesh(this.geoSfera, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 }));
       s.segnaposto.scale.setScalar(0.025); s.segnaposto.position.copy(s.p2);
       this.helice.add(s.segnaposto);
     });
@@ -128,7 +127,7 @@ export class ModuloDna {
     const g = new THREE.Group();
     // Le purine (A, G) hanno due anelli: le disegniamo piu' spesse delle pirimidine (C, T)
     const raggio = dati.tipo === 'purina' ? 0.016 : 0.010;
-    g.add(this._cilindro(da, a, raggio, materiale(dati.colore)));
+    g.add(this._cilindro(da, a, raggio, new THREE.MeshStandardMaterial({ color: dati.colore, roughness: 0.4 })));
     const sprite = this._etichetta(lettera);
     sprite.position.copy(da).lerp(a, 0.6).add(new THREE.Vector3(0, 0.035, 0));
     g.add(sprite);
@@ -138,9 +137,9 @@ export class ModuloDna {
   _etichetta(lettera) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d');
-    x.font = `bold 100px ${STILE.font}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 14; x.lineJoin = 'round'; x.strokeStyle = css(PALETTA.inchiostro); x.strokeText(lettera, 64, 70);   // alone sottile per leggere la lettera sopra qualsiasi colore
-    x.fillStyle = css(PALETTA.chiaro); x.fillText(lettera, 64, 70);
+    x.font = 'bold 100px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineWidth = 12; x.strokeStyle = '#000'; x.strokeText(lettera, 64, 70);
+    x.fillStyle = '#fff'; x.fillText(lettera, 64, 70);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
     s.scale.setScalar(0.05); s.renderOrder = 10;
@@ -156,7 +155,7 @@ export class ModuloDna {
     const sf = new THREE.Mesh(this.geoSfera, this.matDorsale); sf.scale.setScalar(0.02);
     g.add(sf);
     const raggio = dati.tipo === 'purina' ? 0.016 : 0.010;
-    const asta = new THREE.Mesh(this.geoCil, materiale(dati.colore));
+    const asta = new THREE.Mesh(this.geoCil, new THREE.MeshStandardMaterial({ color: dati.colore, roughness: 0.4 }));
     asta.scale.set(raggio, lungh, raggio);
     asta.rotation.z = -Math.PI / 2;           // asse lungo +x
     asta.position.x = lungh / 2;
@@ -196,7 +195,7 @@ export class ModuloDna {
       else {
         const giusta = this.attesa(s.base);
         this.errori++;
-        this.avviso = { testo: `No: ${this.basi[s.base].nome} (${s.base}) si appaia con ${giusta} (${this.basi[giusta].nome}), non con ${b} (${this.basi[b].nome}).`, colore: RISCONTRO.errore };
+        this.avviso = { testo: `No: ${this.basi[s.base].nome} (${s.base}) si appaia con ${giusta} (${this.basi[giusta].nome}), non con ${b} (${this.basi[b].nome}).`, colore: '#ff6b6b' };
         this.suoni?.suono('errore');
         pezzo.position.copy(pezzo.userData.casa);   // torna sul vassoio
         pezzo.quaternion.identity();
@@ -218,8 +217,8 @@ export class ModuloDna {
     const n = this.basi[s.base].legami_idrogeno;
     s.legamiH = new THREE.Group();
     for (let k = 0; k < n; k++) {
-      const p = new THREE.Mesh(this.geoSfera, materiale(PALETTA.evidenza));
-      p.scale.setScalar(0.009); p.position.copy(s.m).add(new THREE.Vector3(0, (k - (n - 1) / 2) * 0.018, 0));
+      const p = new THREE.Mesh(this.geoSfera, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      p.scale.setScalar(0.007); p.position.copy(s.m).add(new THREE.Vector3(0, (k - (n - 1) / 2) * 0.018, 0));
       s.legamiH.add(p);
     }
     this.helice.add(s.legamiH);
@@ -237,7 +236,7 @@ export class ModuloDna {
       this._finita = true;
       this.alCompleta?.(this.modo, this.errori === 0 ? 3 : this.errori <= 2 ? 2 : 1);
     }
-    this.avviso = { testo: `Giusto! ${s.base} e ${pezzo.userData.base} formano ${n} legami a idrogeno.`, colore: RISCONTRO.ok };
+    this.avviso = { testo: `Giusto! ${s.base} e ${pezzo.userData.base} formano ${n} legami a idrogeno.`, colore: '#6fe38a' };
   }
 
   _liberaSlot(i) {
@@ -261,12 +260,12 @@ export class ModuloDna {
     const righe = [
       { testo: rna ? 'Trascrizione: da DNA a RNA' : 'Replicazione: completa la doppia elica', dimensione: 54, grassetto: true },
       { testo: rna ? 'L\'RNA copia il DNA ma al posto della timina (T) usa l\'uracile (U): A→U, T→A, C→G, G→C.'
-                   : 'Il filamento nuovo si costruisce appaiando le basi: A con T, C con G.', dimensione: 40, colore: STILE.testo.corpo },
+                   : 'Il filamento nuovo si costruisce appaiando le basi: A con T, C con G.', dimensione: 40, colore: '#9ecbff' },
       { testo: `Coppie corrette: ${fatte} su ${N} · errori: ${this.errori}`, dimensione: 46, grassetto: true },
     ];
     if (this.completa) {
       const st = this.errori === 0 ? 3 : this.errori <= 2 ? 2 : 1;
-      righe.push({ testo: `${rna ? 'Filamento di RNA completo' : 'Doppia elica completa'}, bravo!  ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`, dimensione: 50, grassetto: true, colore: RISCONTRO.ok });
+      righe.push({ testo: `${rna ? 'Filamento di RNA completo' : 'Doppia elica completa'}, bravo!  ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`, dimensione: 50, grassetto: true, colore: '#6fe38a' });
       righe.push({ testo: rna ? 'Nella cellula la trascrizione produce l\'mRNA, che poi viene "letto" per costruire le proteine.'
                               : 'A-T: 2 legami a idrogeno · C-G: 3 legami a idrogeno. Le basi grosse (A, G) sono purine, quelle sottili (C, T) pirimidine.', dimensione: 38 });
     } else if (this.avviso) righe.push({ testo: this.avviso.testo, dimensione: 42, colore: this.avviso.colore });

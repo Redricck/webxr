@@ -1,10 +1,19 @@
 {
   "area": "sviluppo",
   "materie": [
-    { "id": "scienze", "nome": "Scienze" },
-    { "id": "fisica", "nome": "Fisica" }
+    {
+      "id": "scienze",
+      "nome": "Scienze"
+    },
+    {
+      "id": "fisica",
+      "nome": "Fisica"
+    }
   ],
   "lezioni": [
-    "scienze/dna-RICA"
+    "scienze/molecole-RICA",
+    "scienze/tavola-periodica-RICA",
+    "scienze/dna-RICA",
+    "scienze/acqua-ELRU"
   ]
 }
