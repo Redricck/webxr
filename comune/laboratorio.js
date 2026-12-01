@@ -1,4 +1,4 @@
-// Sfondo "laboratorio" per scienze-vr: stanza semplice con pavimento a piastrelle, pareti,
+// Sfondo "laboratorio" per le app (condiviso): stanza semplice con pavimento a piastrelle, pareti,
 // un bancone con qualche vetreria e una lavagna. Pochissimi oggetti (circa 30) e nessuna texture
 // pesante: adatto al visore. Nessun elemento e' "premibile" o afferrabile.
 import * as THREE from 'three';

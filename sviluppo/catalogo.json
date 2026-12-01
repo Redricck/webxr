@@ -1,0 +1,10 @@
+{
+  "area": "sviluppo",
+  "materie": [
+    { "id": "scienze", "nome": "Scienze" },
+    { "id": "fisica", "nome": "Fisica" }
+  ],
+  "lezioni": [
+    "scienze/dna-RICA"
+  ]
+}

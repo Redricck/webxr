@@ -1,0 +1,413 @@
+// Piattaforma delle lezioni VR: la parte FISSA e collaudata, uguale per tutte le materie e tutti gli autori.
+// Fa tutto cio' che non dipende dalla lezione: scena e luci, controller e mouse, menu iniziale generato da catalogo.json,
+// barra Ricentra/Menu/rotellina, pannello Impostazioni, pannello Info (autore, licenza, stato), audio, progressi (stelle).
+//
+// Una lezione e' una cartella con `lezione.json` (dati) e `lezione.js` (codice). Vedi GUIDA-AUTORI.md.
+//   lezione.js:  export default { async avvia(ctx), aggiorna(t), chiudi() }
+//   `ctx` e' quello che la piattaforma da' alla lezione (vedi `creaContesto` piu' sotto).
+// Due aree, ciascuna con il suo catalogo.json:
+//   lezioni/   = lezioni approvate (revisionate dal docente richiedente e da Riccardo): menu degli studenti
+//   sviluppo/  = lezioni in via di sviluppo, NON approvate: non appaiono nel menu degli studenti
+import * as THREE from 'three';
+import { rilevaSupportoXR, creaPulsanteXR, spostaVerticale } from './xr-supporto.js';
+import { GestoreControllerXR, ControlliDesktop } from './controller.js';
+import { PannelloTesto } from './pannello.js';
+import { creaVisualiInput } from './mani.js';
+import { Audio } from './audio.js';
+import { Impostazioni } from './impostazioni.js';
+import { Pulsante3D, premi } from './menu.js';
+import { creaLaboratorio } from './laboratorio.js';
+
+const AUTORE_PIATTAFORMA = 'Riccardo Callà';
+
+/**
+ * Avvia la piattaforma.
+ * @param versione  numero di versione mostrato in Impostazioni (serve anche a evitare file vecchi in cache)
+ * @param area      'lezioni' (studenti) oppure 'sviluppo' (bozze non approvate)
+ */
+export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
+  const inSviluppo = area === 'sviluppo';
+  const RIGA_INFO = `Lezioni VR · v${versione}${inSviluppo ? ' · AREA SVILUPPO' : ''}`;
+
+  // --- Catalogo e dati delle lezioni (testi e dati stanno nei JSON, non nel codice) ---
+  const dirArea = new URL(`./${area}/`, new URL('../', import.meta.url));   // la cartella "lezioni/" o "sviluppo/" accanto a comune/
+  const leggi = async (url) => (await fetch(`${url}?v=${versione}`)).json();
+  const catalogo = await leggi(new URL('catalogo.json', dirArea).href);
+  const lezioni = [];
+  for (const percorso of catalogo.lezioni || []) {
+    try {
+      const base = new URL(`${percorso}/`, dirArea);
+      const meta = await leggi(new URL('lezione.json', base).href);
+      lezioni.push({ percorso, base, meta });
+    } catch (e) { console.warn('Lezione non caricabile:', percorso, e); }
+  }
+
+  // --- Renderer, scena, camera ---
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+  const scena = new THREE.Scene();
+  scena.background = new THREE.Color(0x0f1a2e);
+  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50);
+  camera.position.set(0, 1.6, 0.6);   // vista desktop; in VR la camera la muove il visore
+  scena.add(new THREE.HemisphereLight(0xeaf2ff, 0x3a3f58, 1.25));
+  const luce = new THREE.DirectionalLight(0xfff2de, 1.7); luce.position.set(1.5, 3, 2); scena.add(luce);
+  const luceFredda = new THREE.DirectionalLight(0x8fb8ff, 0.5); luceFredda.position.set(-2, 1.5, -1); scena.add(luceFredda);
+  scena.add(creaLaboratorio());   // sfondo comune: stanza di laboratorio
+
+  const guida = (html) => { const g = document.getElementById('guida'); if (g) g.innerHTML = html; };   // testo di aiuto per il desktop
+  let vistaDesktop = null;
+  const audio = new Audio();
+  for (const ev of ['pointerdown', 'keydown', 'click']) addEventListener(ev, () => audio.sblocca());
+
+  // --- Pulsanti 3D ---
+  const tuttiPiattaforma = [];   // pulsanti della piattaforma (menu, barra, impostazioni): sempre registrati
+  function nuovoPulsante(lista, testo, w, h, pos, azione, gruppo, inclina = 0) {
+    const p = new Pulsante3D(testo, w, h, azione);
+    p.mesh.position.copy(pos); p.mesh.rotation.x = inclina;
+    gruppo.add(p.mesh); lista.push(p.mesh);
+    return p;
+  }
+  const pulsante = (...a) => nuovoPulsante(tuttiPiattaforma, ...a);
+
+  // --- Progressi (stelle), solo nel browser ---
+  const CHIAVE_PROGRESSI = 'webxr-progressi';
+  const leggiProgressi = () => { try { return JSON.parse(localStorage.getItem(CHIAVE_PROGRESSI) || '{}'); } catch (e) { return {}; } };
+  const salvaProgresso = (id, stelle) => {
+    const p = leggiProgressi(); if ((p[id] || 0) >= stelle) return;
+    p[id] = stelle; try { localStorage.setItem(CHIAVE_PROGRESSI, JSON.stringify(p)); } catch (e) { /* ok */ }
+  };
+  const stelleTxt = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const idLezione = (l) => `${area}/${l.percorso}`;
+
+  // =====================================================================================
+  // MENU INIZIALE: generato da catalogo.json (materia -> lezioni, con codice autore)
+  // =====================================================================================
+  const gruppoMenu = new THREE.Group(); scena.add(gruppoMenu);
+  gruppoMenu.position.set(0, 1.55, -1.05);
+  const locale = (x, y, z) => new THREE.Vector3(x, y, z).sub(gruppoMenu.position);   // coordinate "di scena" -> locali al menu
+  const titolo = new PannelloTesto(1.0, 0.58, 1024);
+  titolo.imposta([
+    { testo: inSviluppo ? 'Area sviluppo' : 'Lezioni VR', dimensione: 84, grassetto: true, colore: inSviluppo ? '#ffb24a' : '#ffffff' },
+    ...(inSviluppo ? [{ testo: 'Lezioni NON approvate: solo per prove, non per gli studenti', dimensione: 34, colore: '#ffb24a' }] : []),
+    { testo: 'Grilletto: premi un pulsante, prendi un oggetto', dimensione: 34, colore: '#9ecbff' },
+    { testo: 'Presa laterale: prendi un blocco o una scheda', dimensione: 34, colore: '#9ecbff' },
+    { testo: 'Levetta: avvicina/allontana e ruota. Tasto A/B (X/Y): ricentra', dimensione: 34, colore: '#9ecbff' },
+    { testo: 'Mani: pizzica pollice+indice (premi/afferra), pollice+medio (blocchi)', dimensione: 34, colore: '#7dffc0' },
+  ]);
+  titolo.mesh.position.copy(locale(0, 1.95, -1.1)); gruppoMenu.add(titolo.mesh);
+
+  const bottoniMenu = [];
+  let yMenu = 1.585;
+  const materie = catalogo.materie || [];
+  const ordine = [...materie.map((m) => m.id), ...new Set(lezioni.map((l) => l.meta.materia))].filter((v, i, a) => a.indexOf(v) === i);
+  for (const idMateria of ordine) {
+    const dellaMateria = lezioni.filter((l) => l.meta.materia === idMateria);
+    if (!dellaMateria.length) continue;
+    const intest = new PannelloTesto(0.7, 0.07, 768);
+    intest.imposta([{ testo: (materie.find((m) => m.id === idMateria)?.nome || idMateria).toUpperCase(), dimensione: 38, grassetto: true, colore: '#ffd166' }]);
+    intest.mesh.position.copy(locale(0, yMenu, -1.0)); gruppoMenu.add(intest.mesh);
+    yMenu -= 0.115;
+    for (const l of dellaMateria) {
+      const b = pulsante('', 0.7, 0.15, locale(0, yMenu, -1.0), () => avviaLezione(l), gruppoMenu);
+      bottoniMenu.push({ b, l }); yMenu -= 0.165;
+    }
+  }
+  if (!lezioni.length) {
+    const vuoto = new PannelloTesto(0.7, 0.14, 768);
+    vuoto.imposta([{ testo: 'Nessuna lezione in questa area, per ora.', dimensione: 40, colore: '#9ecbff' }]);
+    vuoto.mesh.position.copy(locale(0, yMenu, -1.0)); gruppoMenu.add(vuoto.mesh); yMenu -= 0.15;
+  }
+  function aggiornaMenu() {
+    const prog = leggiProgressi();
+    for (const { b, l } of bottoniMenu) {
+      const m = l.meta;
+      b.imposta(inSviluppo ? 'spento' : 'normale',
+        `${m.titolo}  ${stelleTxt(prog[idLezione(l)] || 0)}\n${m.autore} · ${m.codiceAutore} · ${m.durataMinuti} min`);
+    }
+  }
+  aggiornaMenu();
+  // Riga discreta con nome e versione in fondo al menu (e nella pagina, vedi lezioni.html)
+  const rigaInfoMenu = new PannelloTesto(0.62, 0.06, 768);
+  rigaInfoMenu.imposta([{ testo: RIGA_INFO, dimensione: 30, colore: '#9ecbff' }]);
+  document.getElementById('info') && (document.getElementById('info').textContent = RIGA_INFO);
+
+  // =====================================================================================
+  // BARRA FISSA nelle lezioni: Ricentra, Menu, rotellina (le lezioni non devono rifarli)
+  // =====================================================================================
+  const barra = new THREE.Group(); scena.add(barra); barra.visible = false;
+  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.6, -0.5), () => controller.richiediRicentra(), barra, -0.6);
+  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.6, -0.5), () => tornaAlMenu(), barra, -0.6);
+
+  // =====================================================================================
+  // IMPOSTAZIONI (rotellina): audio, volumi, posizione, distanza, altezza, input
+  // =====================================================================================
+  // Le impostazioni sono comuni a tutte le lezioni. Alla prima apertura si copiano quelle gia' scelte in scienze-vr.
+  try { if (!localStorage.getItem('webxr-impostazioni') && localStorage.getItem('scienze-vr-impostazioni')) localStorage.setItem('webxr-impostazioni', localStorage.getItem('scienze-vr-impostazioni')); } catch (e) { /* ok */ }
+  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0 });
+  const DISTANZE = { vicino: 0.5, normale: 0, lontano: -0.3 };
+  const gruppoImp = new THREE.Group(); scena.add(gruppoImp); gruppoImp.visible = false;
+  const Z_IMP = -0.8;
+  const titoloImp = new PannelloTesto(0.5, 0.1, 512);
+  titoloImp.imposta([{ testo: 'Impostazioni', dimensione: 60, grassetto: true }]);
+  titoloImp.mesh.position.set(0, 1.86, Z_IMP); gruppoImp.add(titoloImp.mesh);
+  const statoMani = new PannelloTesto(0.5, 0.22, 512);   // diagnosi dell'hand tracking
+  statoMani.mesh.position.set(0, 0.74, Z_IMP); gruppoImp.add(statoMani.mesh);
+  const rigaImp = (i) => 1.74 - i * 0.115;
+  const bImp = {};
+  const pressImp = (testo, w, x, riga, azione) => pulsante(testo, w, 0.1, new THREE.Vector3(x, rigaImp(riga), Z_IMP), azione, gruppoImp);
+  const pc = (v) => Math.round(v * 100) + '%';
+  function aggiornaImp() {
+    const on = imp.get('audio');
+    bImp.audio.imposta(on ? 'normale' : 'spento', on ? 'Audio: sì' : 'Audio: no');
+    bImp.musica.imposta('disattivo', 'Musica ' + pc(imp.get('volMusica')));
+    bImp.effetti.imposta('disattivo', 'Effetti ' + pc(imp.get('volEffetti')));
+    bImp.posizione.imposta('normale', imp.get('seduto') ? 'Posizione: seduto' : 'Posizione: in piedi');
+    bImp.distanza.imposta('normale', 'Distanza: ' + imp.get('distanza'));
+    const modo = imp.get('input');
+    bImp.mani.imposta(modo === 'auto' ? 'normale' : 'selezionato', 'Input: ' + { auto: 'auto', mani: 'solo mani', controller: 'solo controller' }[modo]);
+    const cm = Math.round(imp.get('alza') * 100);
+    bImp.alza.imposta('disattivo', 'Altezza ' + (cm > 0 ? '+' : '') + cm + ' cm');
+    audio.impostaAttivo(on); audio.impostaVolumi(imp.get('volMusica'), imp.get('volEffetti'));
+    controller.modoInput = modo; visuali.visibili = modo !== 'controller';
+    // Seduto: occhi "virtuali" a 1,8 m, cosi' i contenuti stanno poco sotto lo sguardo. In piedi: altezza reale.
+    controller.opzioniRicentra.altezzaFissa = imp.get('seduto') ? 1.8 : null;
+    controller.opzioniRicentra.altezzaMinima = imp.get('seduto') ? 0 : 1.2;
+    controller.opzioniRicentra.alza = imp.get('alza');
+    controller.opzioniRicentra.avanti = DISTANZE[imp.get('distanza')];
+  }
+  const cambiaVol = (nome, d) => { imp.imposta(nome, Math.min(1, Math.max(0, Math.round((imp.get(nome) + d) * 10) / 10))); aggiornaImp(); audio.suono('tick'); };
+  bImp.audio = pressImp('Audio', 0.5, 0, 0, () => { audio.sblocca(); imp.imposta('audio', !imp.get('audio')); aggiornaImp(); audio.suono('click'); });
+  pressImp('−', 0.1, -0.2, 1, () => cambiaVol('volMusica', -0.1)); bImp.musica = pressImp('Musica', 0.3, 0, 1, () => {}); pressImp('+', 0.1, 0.2, 1, () => cambiaVol('volMusica', 0.1));
+  pressImp('−', 0.1, -0.2, 2, () => cambiaVol('volEffetti', -0.1)); bImp.effetti = pressImp('Effetti', 0.3, 0, 2, () => {}); pressImp('+', 0.1, 0.2, 2, () => cambiaVol('volEffetti', 0.1));
+  bImp.posizione = pressImp('Posizione', 0.5, 0, 3, () => { imp.imposta('seduto', !imp.get('seduto')); aggiornaImp(); });
+  // Altezza dei contenuti: si applica subito (solo in su/giu', la vista non si gira) e resta salvata
+  const cambiaAlza = (d) => { const v = Math.round((imp.get('alza') + d) * 100) / 100; if (Math.abs(v) > 0.5) return; imp.imposta('alza', v); aggiornaImp(); spostaVerticale(renderer, d); audio.suono('tick'); };
+  pressImp('▼', 0.1, -0.2, 4, () => cambiaAlza(-0.05)); bImp.alza = pressImp('Altezza', 0.3, 0, 4, () => {}); pressImp('▲', 0.1, 0.2, 4, () => cambiaAlza(0.05));
+  bImp.distanza = pressImp('Distanza', 0.5, 0, 5, () => { const o = Object.keys(DISTANZE); imp.imposta('distanza', o[(o.indexOf(imp.get('distanza')) + 1) % o.length]); aggiornaImp(); });
+  bImp.mani = pressImp('Input', 0.5, 0, 6, () => { const o = ['auto', 'mani', 'controller']; imp.imposta('input', o[(o.indexOf(imp.get('input')) + 1) % 3]); aggiornaImp(); });
+  pressImp('Ricentra', 0.18, -0.2, 7, () => controller.richiediRicentra());
+  pressImp('Info', 0.18, 0, 7, () => { aggiornaInfo(); pannelloInfo.mesh.visible = !pannelloInfo.mesh.visible; });
+  pressImp('Chiudi', 0.18, 0.2, 7, () => { gruppoImp.visible = false; });
+  // Sfondo scuro del pannello (si puo' afferrare ovunque con la presa laterale per spostarlo)
+  const sfondoImp = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 1.42), new THREE.MeshBasicMaterial({ color: 0x0b1220, transparent: true, opacity: 0.8 }));
+  sfondoImp.position.set(0, 1.26, Z_IMP - 0.01); gruppoImp.add(sfondoImp);
+  for (const f of gruppoImp.children) f.position.sub(new THREE.Vector3(0, 1.4, Z_IMP));   // origine del gruppo = centro del pannello
+
+  gruppoImp.traverse((o) => { o.renderOrder = 20; });   // il pannello sta sopra a tutto (anche alle etichette delle lezioni, che ignorano la profondita')
+
+  // Il pannello si apre davanti allo sguardo, poi resta fermo e si puo' spostare
+  const _cp = new THREE.Vector3(), _cq = new THREE.Quaternion(), _dir = new THREE.Vector3();
+  function posizionaPannelloImp() {
+    const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;   // in VR serve la camera del visore
+    cam.getWorldPosition(_cp); cam.getWorldQuaternion(_cq);
+    _dir.set(0, 0, -1).applyQuaternion(_cq); _dir.y = 0;
+    if (_dir.lengthSq() < 1e-4) _dir.set(0, 0, -1);
+    _dir.normalize();
+    const vr = renderer.xr.isPresenting, dist = 1.0;
+    gruppoImp.position.set(_cp.x + _dir.x * dist, _cp.y - 0.05, _cp.z + _dir.z * dist);
+    gruppoImp.rotation.set(0, Math.atan2(-_dir.x, -_dir.z), 0);
+    gruppoImp.scale.setScalar(vr ? 1.0 : 0.8);
+  }
+  // Dopo "Ricentra" il pannello aperto va rimesso davanti allo sguardo (NON all'origine della scena, dove sparirebbe):
+  // si aspetta qualche fotogramma, perche' la vista ricentrata diventa attiva solo dal fotogramma successivo.
+  let riposizionaImp = 0;
+
+  // Pannello Info: piattaforma + lezione in corso (autore con codice, materia, classe, durata, licenza, stato)
+  const pannelloInfo = new PannelloTesto(0.9, 0.9, 1024);
+  pannelloInfo.mesh.position.set(0.82, 0, 0); pannelloInfo.mesh.visible = false; gruppoImp.add(pannelloInfo.mesh);
+  pannelloInfo.mesh.renderOrder = 20;
+  function aggiornaInfo() {
+    const righe = [{ testo: 'Lezioni VR', dimensione: 58, grassetto: true, colore: '#ffd166' },
+      { testo: `Versione ${versione} · piattaforma di ${AUTORE_PIATTAFORMA}${inSviluppo ? ' · AREA SVILUPPO' : ''}`, dimensione: 32, colore: '#cfe2ff' }];
+    const m = lezioneAttiva?.meta;
+    if (m) {
+      righe.push({ testo: m.titolo, dimensione: 46, grassetto: true });
+      righe.push({ testo: `Autore: ${m.autore} (${m.codiceAutore})${m.richiedente ? ' · richiesta di ' + m.richiedente : ''}`, dimensione: 34 });
+      righe.push({ testo: `${m.materia} · ${m.classe} · ${m.durataMinuti} min · lezione v${m.versione}`, dimensione: 32 });
+      righe.push({ testo: `Licenza: ${m.licenza}`, dimensione: 32 });
+      const rev = m.stato === 'revisionata' && m.revisione ? `Revisionata da ${m.revisione.da}, ${m.revisione.data}` : 'BOZZA: non ancora approvata';
+      righe.push({ testo: rev, dimensione: 34, grassetto: true, colore: m.stato === 'revisionata' ? '#6fe38a' : '#ffb24a' });
+      if (m.note) righe.push({ testo: m.note, dimensione: 28, colore: '#9ecbff' });
+    }
+    righe.push({ testo: 'Nessun tracciamento e nessun account: le impostazioni restano solo in questo browser. Licenze: three.js (MIT); modelli dei controller di webxr-input-profiles (MIT).', dimensione: 26, colore: '#9ecbff' });
+    pannelloInfo.imposta(righe);
+  }
+  function apriImpostazioni() { gruppoImp.visible = !gruppoImp.visible; if (gruppoImp.visible) posizionaPannelloImp(); }
+  // Rotellina: nel menu con la scritta, nelle lezioni nella barra fissa. Su desktop e' il pulsante in alto a destra.
+  function aggiungiRotellina(gruppo, pos, inclina = 0, lato = 0.12, testo = '') {
+    const r = new Pulsante3D(testo, testo ? 0.5 : lato, testo ? 0.14 : lato, apriImpostazioni, 'ingranaggio');
+    r.mesh.position.copy(pos); r.mesh.rotation.x = inclina;
+    gruppo.add(r.mesh); tuttiPiattaforma.push(r.mesh);
+    return r;
+  }
+  document.getElementById('impostazioni')?.addEventListener('click', apriImpostazioni);
+  aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.6, -0.5), -0.6);
+  aggiungiRotellina(gruppoMenu, locale(0, yMenu - 0.02, -1.0), 0, 0.16, 'Impostazioni');
+  rigaInfoMenu.mesh.position.copy(locale(0, yMenu - 0.14, -1.0)); gruppoMenu.add(rigaInfoMenu.mesh);
+
+  // =====================================================================================
+  // LEZIONE IN CORSO
+  // =====================================================================================
+  let lezioneAttiva = null;     // { l, meta, modulo, gruppo, bottoni, ctx, iniziali }
+  const inter = () => lezioneAttiva?.ctx.interazione || {};
+  const dentro = (o, radice) => { for (let x = o; x; x = x.parent) if (x === radice) return true; return false; };
+
+  /** Il "contesto": tutto quello che una lezione puo' usare. Una lezione non crea mai renderer, controller o impostazioni. */
+  function creaContesto(l) {
+    const gruppo = new THREE.Group(); scena.add(gruppo);
+    const bottoni = [];
+    const ctx = {
+      THREE, scena, gruppo, audio, meta: l.meta, versionePiattaforma: versione,
+      /** Importa un altro file della lezione (es. `await ctx.importa('./molecole.js')`): aggiunge ?v= per evitare la cache vecchia. */
+      importa: (rel) => import(new URL(rel, l.base).href + `?v=${versione}`),
+      /** Legge un JSON della cartella della lezione (es. `await ctx.leggiJson('dati.json')`). */
+      leggiJson: (rel) => leggi(new URL(rel, l.base).href),
+      /** Pulsante 3D premibile (si toglie da solo a fine lezione). Come `Pulsante3D` ma gia' registrato. */
+      pulsante: (testo, w, h, pos, azione, g = gruppo, inclina = 0) => nuovoPulsante(bottoni, testo, w, h, pos, azione, g, inclina),
+      /** Testo di aiuto mostrato in alto sul desktop. */
+      guida,
+      /** Vista desktop: punto guardato, distanza, rotazione, elevazione. */
+      vista: (bersaglio, raggio, az = 0, el = 0.1) => vistaDesktop?.impostaVista(bersaglio, raggio, az, el),
+      /** Salva le stelle migliori (0-3) di questa lezione nel browser. */
+      registraStelle: (n) => { salvaProgresso(idLezione(l), n); aggiornaMenu(); },
+      vibra: (o, intensita, ms) => controller.vibraOggetto(o, intensita, ms),
+      ricentra: () => controller.richiediRicentra(),
+      /**
+       * Cosa la lezione rende interattivo (la lezione assegna questo oggetto in avvia). Tutti i campi sono facoltativi:
+       *   afferrabili(): array di oggetti piccoli da prendere;  alAfferra(o), alRilascio(o)
+       *   premibili(): altri oggetti da premere (oltre ai pulsanti creati con ctx.pulsante);  onPremi(mesh) non serve: parte l'azione
+       *   schede: array di pannelli/blocchi spostabili e scalabili con la presa laterale (tornano al posto con Ricentra)
+       *   grandi(): oggetti grandi puntabili;  blocco(colpito): { oggetto, scalabile, ... } per blocchi speciali
+       *   riporta(): rimette a posto i propri oggetti al Ricentra
+       */
+      interazione: {},
+    };
+    return { ctx, gruppo, bottoni };
+  }
+
+  async function avviaLezione(l) {
+    chiudiLezione();
+    const { ctx, gruppo, bottoni } = creaContesto(l);
+    const lez = { l, meta: l.meta, modulo: null, gruppo, bottoni, ctx, iniziali: [] };
+    lezioneAttiva = lez;
+    gruppoMenu.visible = false; barra.visible = true;
+    guida(`<b>${l.meta.titolo}.</b> Caricamento...`);
+    try {
+      lez.modulo = (await import(new URL('lezione.js', l.base).href + `?v=${versione}`)).default;
+      await lez.modulo.avvia(ctx);
+      // Posizione iniziale di schede e blocchi, per riportarli al loro posto con Ricentra
+      lez.iniziali = (ctx.interazione.schede || []).map((m) => ({ m, p: m.position.clone(), r: m.rotation.clone(), s: m.scale.clone() }));
+    } catch (e) {
+      console.error(e);
+      guida(`<b>Errore nella lezione "${l.meta.titolo}":</b> ${e.message} &nbsp; <a style="color:#fff" href="?r=${Date.now()}">Ricarica senza cache</a>`);
+      tornaAlMenu(); return;
+    }
+    if (lezioneAttiva === lez && gruppoImp.visible) aggiornaInfo();
+  }
+
+  function chiudiLezione() {
+    const lez = lezioneAttiva; if (!lez) return;
+    lezioneAttiva = null;
+    try { lez.modulo?.chiudi?.(); } catch (e) { console.warn('chiudi:', e); }
+    scena.remove(lez.gruppo);
+    controller?.rilasciaTutto();
+  }
+
+  function tornaAlMenu() {
+    chiudiLezione();
+    barra.visible = false; gruppoMenu.visible = true;
+    aggiornaMenu();
+    vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.4, -1.0), 1.5, 0, 0.1);
+    guida(`<b>${inSviluppo ? 'Area sviluppo (lezioni non approvate)' : 'Lezioni VR'}.</b> Scegli una lezione cliccando il pulsante.`);
+  }
+
+  // Oggetti grandi spostabili con la presa laterale: la scheda, il menu, il pannello Impostazioni
+  const gruppiBlocco = [gruppoMenu, gruppoImp];
+  function riportaOggetti() {
+    const lez = lezioneAttiva;
+    if (lez) { for (const { m, p, r, s } of lez.iniziali) { m.position.copy(p); m.rotation.copy(r); m.scale.copy(s); } lez.ctx.interazione.riporta?.(); }
+    gruppoMenu.position.set(0, 1.55, -1.05); gruppoMenu.rotation.set(0, 0, 0); gruppoMenu.scale.setScalar(1);
+    if (gruppoImp.visible) riposizionaImp = 4;   // il pannello Impostazioni NON va all'origine: si rimette davanti allo sguardo
+  }
+  function bloccoDi(colpito) {
+    const i = inter();
+    const speciale = i.blocco?.(colpito); if (speciale) return speciale;
+    const scheda = (i.schede || []).find((m) => dentro(colpito, m));
+    if (scheda) return { oggetto: scheda, scalabile: true };
+    const g = gruppiBlocco.find((x) => dentro(colpito, x));
+    return g ? { oggetto: g, scalabile: true } : null;
+  }
+
+  // --- Ingressi: controller del visore + mouse su desktop ---
+  const afferrabili = () => inter().afferrabili?.() || [];
+  const alAfferra = (o) => { audio.sblocca(); inter().alAfferra?.(o); };
+  const alRilascio = (o) => inter().alRilascio?.(o);
+  const premibili = () => [...tuttiPiattaforma, ...(lezioneAttiva?.bottoni || []), ...(inter().premibili?.() || [])];
+  const alPremi = (mesh) => {
+    audio.sblocca();
+    if (!mesh.userData.nessunSuono && !mesh.userData.elemento) audio.suono('click');
+    premi(mesh);
+  };
+  const visuali = creaVisualiInput(renderer, scena);     // modelli dei controller / mani in VR
+  const controller = new GestoreControllerXR(renderer, scena, afferrabili, {
+    onAfferra: alAfferra, onRilascia: alRilascio, premibili, onPremi: alPremi,
+    grandi: () => [...(inter().schede || []), ...(inter().grandi?.() || []), titolo.mesh, sfondoImp], blocco: bloccoDi,
+    onRicentra: riportaOggetti,
+  });
+  aggiornaImp();   // applica le impostazioni salvate
+  vistaDesktop = new ControlliDesktop(renderer.domElement, camera, scena, afferrabili, {
+    onAfferra: alAfferra, onRilascia: alRilascio, premibili, onPremi: alPremi,
+    bersaglio: new THREE.Vector3(0, 1.3, -0.7), attivo: () => !renderer.xr.isPresenting,
+  });
+
+  // --- Pulsante VR (solo se il visore supporta immersive-vr) ---
+  const supporto = await rilevaSupportoXR();
+  if (supporto.vr) {
+    document.getElementById('pulsanti')?.prepend(creaPulsanteXR(renderer, 'immersive-vr', {
+      onInizio: () => controller.richiediRicentraStabile(),   // un solo ricentro, a testa ferma
+      onFine: () => controller.rilasciaTutto(),
+    }));
+  }
+
+  // Diagnosi dell'hand tracking: mostra nel pannello Impostazioni se il visore l'ha concesso e se vede le mani
+  let ultimoStatoMani = '';
+  function aggiornaStatoMani() {
+    const sess = renderer.xr.getSession && renderer.xr.getSession();
+    let righe;
+    if (!sess) righe = [['Entra in VR per', '#ffffff'], ['verificare le mani', '#ffffff'], [`v${versione}`, '#9ecbff']];
+    else {
+      const concesso = sess.enabledFeatures ? sess.enabledFeatures.includes('hand-tracking') : null;
+      const src = [...sess.inputSources];
+      const nMani = src.filter((i) => i.hand).length, nCtrl = src.length - nMani;
+      righe = [[`Mani viste: ${nMani}  Controller: ${nCtrl}`, nMani ? '#7dff9b' : '#ffd37d'],
+        [concesso === false ? 'Hand tracking NON concesso' : 'Hand tracking: concesso', concesso === false ? '#ff8080' : '#ffffff'],
+        [nMani ? 'Pizzica indice+pollice' : 'Mostra le mani al visore', '#ffffff'], [`v${versione}`, '#9ecbff']];
+    }
+    const testo = righe.map((r) => r[0]).join('|');
+    if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 40, colore: c }))); }
+  }
+
+  renderer.setAnimationLoop((t, frame) => {
+    if (riposizionaImp > 0 && --riposizionaImp === 0 && gruppoImp.visible) posizionaPannelloImp();
+    if (gruppoImp.visible) aggiornaStatoMani();
+    controller.aggiorna(frame); visuali.aggiorna(frame);
+    try { lezioneAttiva?.modulo?.aggiorna?.(t / 1000); } catch (e) { console.error(e); }
+    renderer.render(scena, camera);
+  });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  tornaAlMenu();
+  // Apertura diretta di una lezione: lezioni.html?l=scienze/dna-RICA (utile per i docenti che provano la loro lezione)
+  const richiesta = new URLSearchParams(location.search).get('l');
+  const daAprire = lezioni.find((x) => x.percorso === richiesta);
+  if (daAprire) avviaLezione(daAprire);
+
+  // Per i test automatici da console / script (non serve all'utente).
+  window.__piattaforma = { THREE, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
+}

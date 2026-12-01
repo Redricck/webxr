@@ -12,3 +12,6 @@ Moduli, uno alla volta e in quest'ordine:
 4. **L'acqua e le sue proprietà**: dalla bozza di lezione di Riccardo. Paradosso H₂O/H₂S, coesione, adesione, tensione superficiale, capillarità, con una sfida finale.
 
 Stato: prima versione dei tre moduli pronta e provata su desktop (2026-11-24). Da provare sul Pico 4 (vedi `PROVA-SUL-PICO4.md`). Da rifinire dopo la prova: dettagli grafici, eventuale menu di scelta molecola nel visore, controlli di ordine di legame.
+
+## Piattaforma a lezioni (dal 2026-12-01)
+Le app diventano **lezioni** dentro una piattaforma unica (`lezioni.html`), organizzate per materia e firmate con il codice dell'autore (es. RICA). Le lezioni non approvate stanno nell'area sviluppo (`sviluppo.html`). Prima lezione migrata: DNA. Da migrare: molecole, tavola periodica, acqua (docente ELRU). Nuova materia: fisica, con una demo del moto del proiettile. Dettagli in `piano/piano-moduli-e-fisica.md` e `CLAUDE.md`.

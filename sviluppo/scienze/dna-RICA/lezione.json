@@ -1,0 +1,15 @@
+{
+  "titolo": "DNA: appaia le basi",
+  "descrizione": "Completa la doppia elica appaiando le basi (A-T, C-G) e prova la trascrizione in RNA.",
+  "materia": "scienze",
+  "autore": "Riccardo Callà",
+  "codiceAutore": "RICA",
+  "richiedente": null,
+  "classe": "Biennio superiori",
+  "durataMinuti": 10,
+  "versione": "1.0",
+  "licenza": "CC BY-SA 4.0",
+  "stato": "bozza",
+  "revisione": null,
+  "note": "Testi scritti con Claude: da far controllare a un insegnante prima dell'approvazione."
+}

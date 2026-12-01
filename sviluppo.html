@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Area sviluppo - Lezioni VR</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1a2e; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; color: #fff; }
+  #guida { position: fixed; top: 0; left: 0; right: 0; padding: 10px 16px; background: linear-gradient(180deg, rgba(15,26,46,.92), rgba(15,26,46,.7)); border-bottom: 1px solid rgba(110,180,255,.35); font-size: 15px; z-index: 2; }
+  #pulsanti { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; z-index: 2; }
+  button { font-size: 18px; padding: 12px 20px; margin: 0 6px; border: 1px solid #a9d6ff; border-radius: 14px; background: linear-gradient(180deg, #4aa8ff, #2166d8); color: #fff; cursor: pointer; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  #impostazioni { position: fixed; top: 52px; right: 12px; z-index: 2; font-size: 15px; padding: 8px 14px; background: linear-gradient(180deg, #4a5470, #363e56); border-color: #6a7595; }
+  #info { position: fixed; left: 12px; bottom: 8px; z-index: 2; font-size: 12px; color: #9ecbff; opacity: .85; }
+  button.secondario { background: #44506a; }
+</style>
+<!-- three.js e' copiata in comune/lib/three: niente CDN. L'importmap e' riscritta da strumenti/aggiorna-piattaforma.py (aggiunge ?v=N ai file per evitare la cache vecchia). -->
+<script type="importmap">
+{
+ "imports": {
+  "three": "./comune/lib/three/three.module.min.js",
+  "comune/audio.js": "./comune/audio.js?v=2.0",
+  "./comune/audio.js": "./comune/audio.js?v=2.0",
+  "comune/controller.js": "./comune/controller.js?v=2.0",
+  "./comune/controller.js": "./comune/controller.js?v=2.0",
+  "comune/impostazioni.js": "./comune/impostazioni.js?v=2.0",
+  "./comune/impostazioni.js": "./comune/impostazioni.js?v=2.0",
+  "comune/laboratorio.js": "./comune/laboratorio.js?v=2.0",
+  "./comune/laboratorio.js": "./comune/laboratorio.js?v=2.0",
+  "comune/mani.js": "./comune/mani.js?v=2.0",
+  "./comune/mani.js": "./comune/mani.js?v=2.0",
+  "comune/menu.js": "./comune/menu.js?v=2.0",
+  "./comune/menu.js": "./comune/menu.js?v=2.0",
+  "comune/pannello.js": "./comune/pannello.js?v=2.0",
+  "./comune/pannello.js": "./comune/pannello.js?v=2.0",
+  "comune/piattaforma.js": "./comune/piattaforma.js?v=2.0",
+  "./comune/piattaforma.js": "./comune/piattaforma.js?v=2.0",
+  "comune/xr-supporto.js": "./comune/xr-supporto.js?v=2.0",
+  "./comune/xr-supporto.js": "./comune/xr-supporto.js?v=2.0",
+  "comune/": "./comune/"
+ }
+}
+</script>
+</head>
+<body>
+<div id="guida"><b>Area sviluppo - Lezioni VR.</b> Caricamento...</div>
+<div id="pulsanti"></div>
+<div id="info"></div>
+<button id="impostazioni" title="Impostazioni">⚙ Impostazioni</button>
+<!-- Se qualcosa non parte (es. file vecchi in cache sul visore) il motivo compare qui, in alto, prima di entrare in VR -->
+<script>
+  function mostraErrore(t) { var g = document.getElementById('guida'); g.style.background = 'rgba(150,30,30,.95)'; g.innerHTML = '<b>Errore:</b> ' + t + ' &nbsp; <a style="color:#fff" href="?r=' + Date.now() + '">Ricarica senza cache</a>'; }
+  addEventListener('error', function (e) { mostraErrore(e.message || 'caricamento non riuscito'); });
+  addEventListener('unhandledrejection', function (e) { mostraErrore(String(e.reason && e.reason.message || e.reason)); });
+</script>
+<!--AVVIO-->
+<script type="module">
+import { avviaPiattaforma } from 'comune/piattaforma.js';
+avviaPiattaforma({ versione: '2.0', area: 'sviluppo' });
+</script>
+<!--/AVVIO-->
+</body>
+</html>

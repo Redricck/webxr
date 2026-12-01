@@ -8,7 +8,7 @@ import { Audio } from 'comune/audio.js';
 import { Impostazioni } from 'comune/impostazioni.js';
 import { spostaVerticale } from 'comune/xr-supporto.js';
 // Numero di versione mostrato nel pannello Impostazioni: serve a capire se il visore ha caricato l'ultima pubblicazione
-const VERSIONE = '1.15';
+const VERSIONE = '1.16';
 const AUTORE = 'Riccardo';
 const RIGA_INFO = `Scienze VR · v${VERSIONE} · di ${AUTORE}`;   // unica fonte per menu, impostazioni e pagina
 import { Pulsante3D, premi } from 'comune/menu.js';
@@ -16,7 +16,7 @@ import { ModuloMolecole } from './molecole.js';
 import { ModuloLegami, CASI as CASI_LEGAMI } from './legami.js';
 import { ModuloTavola } from './tavola.js';
 import { ModuloDna } from './dna.js';
-import { creaLaboratorio } from './laboratorio.js';
+import { creaLaboratorio } from 'comune/laboratorio.js';   // sfondo condiviso (spostato in comune)
 import { ModuloAcqua, VISTE_ACQUA, NOMI_VISTE_ACQUA } from './acqua.js';
 
 // --- Dati scientifici (da dataset, vedi comune/dati/LICENZE-DATI.md) ---
@@ -366,9 +366,13 @@ const schede = [pannello.mesh, pannelloDna.mesh, tavola.pannello.mesh, acqua.pan
 const gruppiBlocco = [gruppoMenu, gruppoImp, tavola.tabella, tavola.atomo];
 // Posizione iniziale di schede e blocchi, per poterli riportare al loro posto con il tasto di ricentramento
 const iniziali = [...schede, ...gruppiBlocco].map((m) => ({ m, p: m.position.clone(), r: m.rotation.clone(), s: m.scale.clone() }));
+let riposizionaImp = 0;   // fotogrammi da aspettare prima di rimettere il pannello Impostazioni davanti allo sguardo
 function riportaOggetti() {
-  for (const { m, p, r, s } of iniziali) { m.position.copy(p); m.rotation.copy(r); m.scale.copy(s); }
+  // Il pannello Impostazioni NON va riportato all'origine (finirebbe ai piedi dello studente, girato al contrario e invisibile):
+  // se e' aperto lo si rimette davanti allo sguardo, ma solo dopo qualche fotogramma, quando la vista ricentrata e' attiva.
+  for (const { m, p, r, s } of iniziali) { if (m === gruppoImp) continue; m.position.copy(p); m.rotation.copy(r); m.scale.copy(s); }
   dna.riportaElica();
+  if (gruppoImp.visible) riposizionaImp = 4;
 }
 function bloccoDi(colpito) {
   const molecola = modulo.blocco(colpito); if (molecola) return molecola;
@@ -424,7 +428,7 @@ function aggiornaStatoMani() {
   const testo = righe.map((r) => r[0]).join('|');
   if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 40, colore: c }))); }
 }
-renderer.setAnimationLoop((t, frame) => { if (gruppoImp.visible) aggiornaStatoMani(); controller.aggiorna(frame); visuali.aggiorna(frame); modulo.aggiorna(); tavola.aggiorna(t / 1000); legami.aggiorna(t / 1000); dna.aggiorna(t / 1000); acqua.aggiorna(t / 1000); renderer.render(scena, camera); });
+renderer.setAnimationLoop((t, frame) => { if (riposizionaImp > 0 && --riposizionaImp === 0 && gruppoImp.visible) posizionaPannelloImp(); if (gruppoImp.visible) aggiornaStatoMani(); controller.aggiorna(frame); visuali.aggiorna(frame); modulo.aggiorna(); tavola.aggiorna(t / 1000); legami.aggiorna(t / 1000); dna.aggiorna(t / 1000); acqua.aggiorna(t / 1000); renderer.render(scena, camera); });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);

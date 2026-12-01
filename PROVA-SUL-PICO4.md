@@ -76,3 +76,13 @@ In basso ora ci sono sei viste: Paradosso, Coesione, Adesione, Tensione, Moneta,
 - **Moneta:** prendi il contagocce e tieni la punta sopra la moneta (o premi "Goccia"). La cupola cresce oltre il bordo, poi trabocca. "Asciuga" ricomincia.
 - **Capillarità:** dopo la domanda i tre tubi si riempiono. Prendi carta, zolletta o tubicino e immergili nella vaschetta.
 - Da riferire: la vibrazione si sente? Il pomello e il contagocce si usano bene col grilletto? I pulsanti delle previsioni si leggono?
+
+## Rotellina dopo Ricentra (scienze-vr v1.16)
+Apri `.../scienze-vr/`, entra in VR, apri la rotellina, poi premi **Ricentra** (nel pannello o il tasto A/B). Il pannello deve restare davanti a te (prima finiva ai piedi e spariva). Se lo vedi ancora vuoto, dimmi cosa stavi facendo.
+
+## Piattaforma lezioni, primo passo (v2.0)
+Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` per ora e' vuota perche' nessuna lezione e' approvata).
+- Menu: titolo arancione "Area sviluppo", voce SCIENZE e un pulsante rosato "DNA: appaia le basi" con autore e codice (RICA).
+- Premi il pulsante: la lezione DNA deve comportarsi come nell'app attuale (pezzi, aggancio, stelle). In basso a destra: Ricentra, Menu, rotellina.
+- Rotellina > **Info**: autore con codice, licenza, "BOZZA: non ancora approvata".
+- Menu: torna al menu e riapri la lezione. Da riferire: i pulsanti e il testo a due righe si leggono? Le impostazioni (altezza, seduto) sono rimaste quelle di prima?

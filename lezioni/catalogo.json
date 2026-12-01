@@ -1,0 +1,8 @@
+{
+  "area": "lezioni",
+  "materie": [
+    { "id": "scienze", "nome": "Scienze" },
+    { "id": "fisica", "nome": "Fisica" }
+  ],
+  "lezioni": []
+}

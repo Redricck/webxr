@@ -2,6 +2,14 @@
 
 Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser) per il visore Pico 4 della scuola e altri dispositivi. Cartella: `C:\Users\Samsung\webXR`. Il proprietario è Riccardo; lingua di app, commenti e messaggi: **italiano**.
 
+## Piattaforma a lezioni (in costruzione, dal 2026-12-01; piano in `piano/piano-moduli-e-fisica.md`)
+- `comune/piattaforma.js` = parte fissa (scena, controller, menu da catalogo, barra Ricentra/Menu/rotellina, Impostazioni, Info). Pagine: `lezioni.html` (studenti) e `sviluppo.html` (area sviluppo). Versione: `python strumenti/aggiorna-piattaforma.py 2.N`.
+- Una lezione = cartella `lezioni/<materia>/<nome>-<CODICE>/` (approvate) oppure `sviluppo/<materia>/<nome>-<CODICE>/` (non approvate) con `lezione.json` + `lezione.js` (`export default { avvia(ctx), aggiorna(t), chiudi() }`). Si aggiunge una riga a `catalogo.json` dell'area.
+- CODICE = prime 2 lettere del nome + prime 2 del cognome dell'autore (Riccardo Callà = RICA; Elisabetta Ruffa = ELRU), registrato in `autori.json`. Omonimie: numero (RICA2).
+- Approvazione: la danno Riccardo e il docente richiedente (`stato: revisionata` + `revisione` in `lezione.json`); solo allora la cartella passa da `sviluppo/` a `lezioni/`.
+- Migrate: DNA (`sviluppo/scienze/dna-RICA`). Da migrare: molecole, tavola (con Legami), acqua (docente ELRU). `scienze-vr/` resta l'app funzionante finche' non e' tutto migrato (poi si elimina; il codice delle impostazioni e' duplicato in `main.js` e in `piattaforma.js` solo fino ad allora).
+- Fisica: `fisica.js` (motore) e demo del proiettile in `sviluppo/fisica/`: da fare.
+
 ## Struttura
 - `progetto/`: istruzioni (leggi `00-LEGGIMI`, `01-regole-comuni`, `02-elenco-app`, `03-prossimo-passo`).
 - `comune/`: parti condivise tra le app (`xr-supporto.js`, `controller.js`, `pannello.js`, libreria `lib/three`, dati in `dati/`, `test.html`).
@@ -46,5 +54,5 @@ Audio: `comune/audio.js`, tutto generato in codice (musica ambient + effetti), s
 ## Stato dei moduli di scienze-vr
 - `molecole.js` (modulo 1), `tavola.js` (modulo 2), `dna.js` (modulo 3), `acqua.js` (modulo 4), `main.js` (menu VR e collegamento). Pulsanti 3D in `comune/menu.js`.
 
-## Versione e autore (v1.15)
-Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata da `strumenti/aggiorna-versione.py scienze-vr 1.N`). Autore: Riccardo (solo il nome). Riga discreta "Scienze VR · v1.15 · di Riccardo" in fondo al menu VR, nel pannello Impostazioni e in basso a sinistra nella pagina desktop; pulsante "Info" nelle Impostazioni (autore, versione, licenze).
+## Versione e autore (scienze-vr v1.16, piattaforma v2.0)
+Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata da `strumenti/aggiorna-versione.py scienze-vr 1.N`). Autore: Riccardo Callà (codice RICA). Riga discreta "Scienze VR · v1.16 · di Riccardo" in fondo al menu VR, nel pannello Impostazioni e in basso a sinistra nella pagina desktop; pulsante "Info" nelle Impostazioni (autore, versione, licenze).
