@@ -22,8 +22,11 @@ export class Pulsante3D {
     this.testo = testo;
     this.icona = icona;          // 'ingranaggio' per disegnare una rotellina al posto del testo
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 512; this.canvas.height = Math.round(512 * h / w);
+    // Canvas a 1024 px ma si disegna in 512 px logici (ctx.scale 2): scritte piu' nitide nel visore
+    this.canvas.width = 1024; this.canvas.height = Math.round(1024 * h / w);
+    this.L = 512; this.H = Math.round(512 * h / w);
     this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.anisotropy = 8;
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.texture, transparent: true }));
     this.mesh.userData.azione = azione;
@@ -39,7 +42,9 @@ export class Pulsante3D {
   }
 
   disegna() {
-    const { canvas } = this, x = canvas.getContext('2d');
+    const x = this.canvas.getContext('2d');
+    const canvas = { width: this.L, height: this.H };   // pixel logici
+    x.setTransform(2, 0, 0, 2, 0, 0);
     const [alto, basso, bordo] = COLORI[this.stato] || COLORI.normale;
     x.clearRect(0, 0, canvas.width, canvas.height);
     const gr = x.createLinearGradient(0, 0, 0, canvas.height); gr.addColorStop(0, alto); gr.addColorStop(1, basso);

@@ -54,6 +54,10 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.xr.enabled = true;
+  // Testo piu' nitido nel visore: immagine di rendering un po' piu' grande del normale (1.0) e senza sfocatura ai bordi (foveation 0).
+  // Se il Pico 4 dovesse scattare, abbassare FATTORE_VR a 1.15.
+  const FATTORE_VR = 1.3;
+  renderer.xr.setFramebufferScaleFactor(FATTORE_VR); renderer.xr.setFoveation(0);
   document.body.appendChild(renderer.domElement);
   const scena = new THREE.Scene();
   scena.background = new THREE.Color(0x0f1a2e);

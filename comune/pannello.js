@@ -9,10 +9,14 @@ export class PannelloTesto {
    */
   constructor(larghezza = 0.9, altezza = 0.5, px = 1024) {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = px;
-    this.canvas.height = Math.round(px * altezza / larghezza);
+    // Il canvas ha K volte i pixel "logici" (px): il testo resta nitido nel visore. Si disegna sempre in pixel logici (ctx.scale).
+    this.K = 1.5;
+    this.L = px; this.H = Math.round(px * altezza / larghezza);   // dimensioni logiche
+    this.canvas.width = Math.round(px * this.K);
+    this.canvas.height = Math.round(this.H * this.K);
     this.ctx = this.canvas.getContext('2d');
     this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.anisotropy = 8;   // meno sfocato quando il pannello e' visto di sbieco (il motore limita al massimo della scheda)
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(larghezza, altezza),
@@ -25,7 +29,9 @@ export class PannelloTesto {
    * Le righe troppo lunghe vanno a capo da sole.
    */
   imposta(righe, sfondo = null) {
-    const { ctx, canvas } = this;
+    const { ctx } = this;
+    const canvas = { width: this.L, height: this.H };   // da qui in poi si lavora in pixel logici
+    ctx.setTransform(this.K, 0, 0, this.K, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     // Sfondo: sfumatura blu notte con bordo azzurro e una sottile riga di accento in alto
     const gr = ctx.createLinearGradient(0, 0, 0, canvas.height);
