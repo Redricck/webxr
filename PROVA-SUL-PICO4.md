@@ -86,3 +86,7 @@ Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` e' vuota finche' 
 - Ogni lezione deve comportarsi come in `scienze-vr/`. In basso a destra c'e' la barra comune: **Ricentra, Menu, rotellina**.
 - Rotellina > **Info**: autore con codice, licenza, "BOZZA: non ancora approvata".
 - Da riferire: le lezioni funzionano come prima (presa degli atomi, pezzi del DNA, vista Legami, manopola e contagocce dell'acqua)? La barra Ricentra/Menu/rotellina e' raggiungibile da seduto? I pulsanti a due righe del menu si leggono? Le impostazioni (altezza, seduto) sono rimaste quelle di prima? Dopo Ricentra con le impostazioni aperte il pannello resta davanti?
+
+## Nuovo menu (v2.4)
+Pagina: `.../sviluppo.html` (oppure `.../index.html` = pagina principale per gli studenti, per ora senza lezioni approvate).
+Da guardare: 1) la pagina di partenza mostra le materie (Scienze, Fisica); 2) premendo una materia compaiono le esperienze con la scritta "titolo - codice", senza stelle; 3) sotto, i pulsanti Indietro / Impostazioni / Avanti funzionano col grilletto (Indietro dalla prima pagina torna alle materie); 4) la rotellina e' piena, senza buco; 5) le Impostazioni si aprono dal pulsante nel menu e anche dalla rotellina nelle lezioni.

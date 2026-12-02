@@ -1,6 +1,6 @@
 # Prossimo passo: prova della piattaforma a lezioni sul Pico 4
 
-Fatto (2026-12-01): rotellina corretta (scienze-vr v1.16); piattaforma `comune/piattaforma.js` con `lezioni.html` / `sviluppo.html`, catalogo, autori; le quattro lezioni di scienze migrate in `sviluppo/scienze/` (molecole, tavola periodica con Legami, DNA, acqua) con l'aspetto di prima; `GUIDA-AUTORI.md`, `modello-lezione/`, `strumenti/verifica-lezione.py`. Lo stile grafico nuovo (`comune/stile.js`) non e' applicato. Piano in `piano/piano-moduli-e-fisica.md`.
+Fatto (2026-12-01): rotellina corretta (scienze-vr v1.16); piattaforma `comune/piattaforma.js` con `index.html` (principale) / `sviluppo.html`, catalogo, autori; le quattro lezioni di scienze migrate in `sviluppo/scienze/` (molecole, tavola periodica con Legami, DNA, acqua) con l'aspetto di prima; `GUIDA-AUTORI.md`, `modello-lezione/`, `strumenti/verifica-lezione.py`. Lo stile grafico nuovo (`comune/stile.js`) non e' applicato. Piano in `piano/piano-moduli-e-fisica.md`.
 
 Ora tocca a Riccardo: provare `sviluppo.html` sul Pico 4 (vedi `PROVA-SUL-PICO4.md`, sezione "Piattaforma lezioni") e confermare che le quattro lezioni funzionano come in `scienze-vr/`.
 

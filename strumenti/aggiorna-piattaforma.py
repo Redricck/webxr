@@ -2,7 +2,7 @@
 
 Uso:  python strumenti/aggiorna-piattaforma.py 2.1      (versione nello stile "maggiore.minore")
 
-Cosa fa, in lezioni.html e sviluppo.html:
+Cosa fa, in index.html (pagina principale, area lezioni) e sviluppo.html:
 - imposta `versione: 'N'` nell'avvio (mostrato in Impostazioni e in Info);
 - riscrive l'importmap aggiungendo "?v=N" a tutti i file .js di comune/ (esclusa la libreria three),
   cosi' il browser del visore non usa copie vecchie dalla cache.
@@ -23,7 +23,7 @@ for f in sorted((radice / "comune").glob("*.js")):
 voci["comune/"] = "./comune/"   # tutto il resto (lib, profili...) senza versione
 mappa = json.dumps({"imports": voci}, indent=1, ensure_ascii=False)
 
-for nome in ("lezioni.html", "sviluppo.html"):
+for nome in ("index.html", "sviluppo.html"):
     p = radice / nome
     html = p.read_text(encoding="utf-8")
     html = re.sub(r'<script type="importmap">.*?</script>', lambda m: f'<script type="importmap">\n{mappa}\n</script>', html, flags=re.S)

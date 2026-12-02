@@ -66,7 +66,7 @@ export class Pulsante3D {
   }
 }
 
-/** Disegna una rotellina (ingranaggio) bianca: 8 denti attorno a un cerchio con un foro. */
+/** Disegna una rotellina (ingranaggio) bianca: 8 denti attorno a un cerchio con il centro pieno. */
 Pulsante3D.prototype._ingranaggio = function (x, cx, cy, r) {
   x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3;
   for (let i = 0; i < 8; i++) {
@@ -75,9 +75,9 @@ Pulsante3D.prototype._ingranaggio = function (x, cx, cy, r) {
     x.restore();
   }
   x.beginPath(); x.arc(cx, cy, r * 0.85, 0, Math.PI * 2); x.fill();
-  x.globalCompositeOperation = 'destination-out';
+  // Centro pieno (NON bucato: un buco lascerebbe vedere la scena dietro al pulsante): cerchio blu come il pulsante
+  x.shadowColor = 'transparent'; x.fillStyle = '#2f78e6';
   x.beginPath(); x.arc(cx, cy, r * 0.38, 0, Math.PI * 2); x.fill();
-  x.globalCompositeOperation = 'source-over';
 };
 
 /** Esegue l'azione di un pulsante (se non e' disattivo). */

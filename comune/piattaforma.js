@@ -79,11 +79,14 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     const p = leggiProgressi(); if ((p[id] || 0) >= stelle) return;
     p[id] = stelle; try { localStorage.setItem(CHIAVE_PROGRESSI, JSON.stringify(p)); } catch (e) { /* ok */ }
   };
-  const stelleTxt = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
   const idLezione = (l) => `${area}/${l.percorso}`;
 
   // =====================================================================================
-  // MENU INIZIALE: generato da catalogo.json (materia -> lezioni, con codice autore)
+  // MENU INIZIALE a due livelli, generato da catalogo.json:
+  //   1) pagina di partenza: si sceglie la MATERIA
+  //   2) esperienze della materia, ognuna con la scritta "titolo - codice autore"
+  // Sotto c'e' sempre la riga di navigazione:  Indietro | Impostazioni | Avanti
+  // (le liste lunghe si sfogliano a pagine di PER_PAGINA voci)
   // =====================================================================================
   const gruppoMenu = new THREE.Group(); scena.add(gruppoMenu);
   gruppoMenu.position.set(0, 1.55, -1.05);
@@ -99,40 +102,63 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   ]);
   titolo.mesh.position.copy(locale(0, 1.95, -1.1)); gruppoMenu.add(titolo.mesh);
 
-  const bottoniMenu = [];
-  let yMenu = 1.585;
+  const PER_PAGINA = 4;
   const materie = catalogo.materie || [];
-  const ordine = [...materie.map((m) => m.id), ...new Set(lezioni.map((l) => l.meta.materia))].filter((v, i, a) => a.indexOf(v) === i);
-  for (const idMateria of ordine) {
-    const dellaMateria = lezioni.filter((l) => l.meta.materia === idMateria);
-    if (!dellaMateria.length) continue;
-    const intest = new PannelloTesto(0.7, 0.07, 768);
-    intest.imposta([{ testo: (materie.find((m) => m.id === idMateria)?.nome || idMateria).toUpperCase(), dimensione: 38, grassetto: true, colore: '#ffd166' }]);
-    intest.mesh.position.copy(locale(0, yMenu, -1.0)); gruppoMenu.add(intest.mesh);
-    yMenu -= 0.115;
-    for (const l of dellaMateria) {
-      const b = pulsante('', 0.7, 0.15, locale(0, yMenu, -1.0), () => avviaLezione(l), gruppoMenu);
-      bottoniMenu.push({ b, l }); yMenu -= 0.165;
-    }
+  const ordine = [...materie.map((m) => m.id), ...lezioni.map((l) => l.meta.materia)].filter((v, i, a) => a.indexOf(v) === i);
+  const nomeMateria = (id) => materie.find((m) => m.id === id)?.nome || id;
+  const dellaMateria = (id) => lezioni.filter((l) => l.meta.materia === id);
+
+  const intestMenu = new PannelloTesto(0.7, 0.07, 768);   // titoletto della schermata ("Scegli la materia" / "Scienze")
+  intestMenu.mesh.position.copy(locale(0, 1.585, -1.0)); gruppoMenu.add(intestMenu.mesh);
+  const vuotoMenu = new PannelloTesto(0.7, 0.14, 768);
+  vuotoMenu.imposta([{ testo: 'Nessuna esperienza in questa materia, per ora.', dimensione: 40, colore: '#9ecbff' }]);
+  vuotoMenu.mesh.position.copy(locale(0, 1.45, -1.0)); gruppoMenu.add(vuotoMenu.mesh);
+  // Quattro pulsanti riusati per le voci della pagina corrente (materie oppure esperienze)
+  const vociMenu = [];
+  for (let i = 0; i < PER_PAGINA; i++) {
+    vociMenu.push(pulsante('', 0.7, 0.15, locale(0, 1.47 - i * 0.165, -1.0), () => {}, gruppoMenu));
   }
-  if (!lezioni.length) {
-    const vuoto = new PannelloTesto(0.7, 0.14, 768);
-    vuoto.imposta([{ testo: 'Nessuna lezione in questa area, per ora.', dimensione: 40, colore: '#9ecbff' }]);
-    vuoto.mesh.position.copy(locale(0, yMenu, -1.0)); gruppoMenu.add(vuoto.mesh); yMenu -= 0.15;
-  }
-  function aggiornaMenu() {
-    const prog = leggiProgressi();
-    for (const { b, l } of bottoniMenu) {
-      const m = l.meta;
-      b.imposta(inSviluppo ? 'spento' : 'normale',
-        `${m.titolo}  ${stelleTxt(prog[idLezione(l)] || 0)}\n${m.autore} · ${m.codiceAutore} · ${m.durataMinuti} min`);
-    }
-  }
-  aggiornaMenu();
-  // Riga discreta con nome e versione in fondo al menu (e nella pagina, vedi lezioni.html)
+  // Riga di navigazione: sempre nello stesso punto
+  const Y_NAV = 0.8;
+  const bIndietro = pulsante('', 0.19, 0.12, locale(-0.26, Y_NAV, -1.0), () => menuIndietro(), gruppoMenu);
+  const bAvanti = pulsante('', 0.19, 0.12, locale(0.26, Y_NAV, -1.0), () => menuAvanti(), gruppoMenu);
+  const bImpostazioni = new Pulsante3D('Impostazioni', 0.31, 0.12, () => apriImpostazioni(), 'ingranaggio');   // la rotellina sta nel menu di navigazione
+  bImpostazioni.mesh.position.copy(locale(0, Y_NAV, -1.0)); gruppoMenu.add(bImpostazioni.mesh); tuttiPiattaforma.push(bImpostazioni.mesh);
+  // Riga discreta con nome e versione in fondo al menu (e nella pagina, vedi index.html)
   const rigaInfoMenu = new PannelloTesto(0.62, 0.06, 768);
   rigaInfoMenu.imposta([{ testo: RIGA_INFO, dimensione: 30, colore: '#9ecbff' }]);
+  rigaInfoMenu.mesh.position.copy(locale(0, Y_NAV - 0.12, -1.0)); gruppoMenu.add(rigaInfoMenu.mesh);
   document.getElementById('info') && (document.getElementById('info').textContent = RIGA_INFO);
+
+  // Dove siamo: { materia: null } = pagina di partenza (scelta della materia); { materia: 'scienze' } = esperienze di quella materia
+  const posMenu = { materia: null, pagina: 0 };
+  const elementiMenu = () => posMenu.materia === null
+    ? ordine.map((id) => ({ testo: `${nomeMateria(id)}\n${dellaMateria(id).length} ${dellaMateria(id).length === 1 ? 'esperienza' : 'esperienze'}`, stato: 'normale', azione: () => apriMateria(id) }))
+    : dellaMateria(posMenu.materia).map((l) => ({ testo: `${l.meta.titolo} - ${l.meta.codiceAutore}`, stato: inSviluppo ? 'spento' : 'normale', azione: () => avviaLezione(l) }));
+  const nPagine = () => Math.max(1, Math.ceil(elementiMenu().length / PER_PAGINA));
+  function apriMateria(id) { posMenu.materia = id; posMenu.pagina = 0; aggiornaMenu(); }
+  function menuIndietro() {
+    if (posMenu.pagina > 0) posMenu.pagina--;
+    else if (posMenu.materia !== null) { posMenu.pagina = Math.floor(ordine.indexOf(posMenu.materia) / PER_PAGINA); posMenu.materia = null; }   // dalla prima pagina di una materia si torna alle materie
+    aggiornaMenu();
+  }
+  function menuAvanti() { if (posMenu.pagina < nPagine() - 1) { posMenu.pagina++; aggiornaMenu(); } }
+  function aggiornaMenu() {
+    const el = elementiMenu(), np = nPagine();
+    posMenu.pagina = Math.min(posMenu.pagina, np - 1);
+    const pag = np > 1 ? `  ·  ${posMenu.pagina + 1}/${np}` : '';
+    intestMenu.imposta([{ testo: (posMenu.materia === null ? 'SCEGLI LA MATERIA' : nomeMateria(posMenu.materia).toUpperCase()) + pag, dimensione: 38, grassetto: true, colore: '#ffd166' }]);
+    vociMenu.forEach((v, i) => {
+      const e = el[posMenu.pagina * PER_PAGINA + i];
+      v.mesh.visible = !!e;
+      if (e) { v.mesh.userData.azione = e.azione; v.imposta(e.stato, e.testo); }
+    });
+    vuotoMenu.mesh.visible = !el.length;
+    const primaPagina = posMenu.pagina === 0;
+    bIndietro.imposta(primaPagina && posMenu.materia === null ? 'disattivo' : 'normale', primaPagina && posMenu.materia !== null ? '◀ Materie' : '◀ Indietro');
+    bAvanti.imposta(posMenu.pagina >= np - 1 ? 'disattivo' : 'normale', 'Avanti ▶');
+  }
+  aggiornaMenu();
 
   // =====================================================================================
   // BARRA FISSA nelle lezioni: Ricentra, Menu, rotellina (le lezioni non devono rifarli)
@@ -238,7 +264,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     pannelloInfo.imposta(righe);
   }
   function apriImpostazioni() { gruppoImp.visible = !gruppoImp.visible; if (gruppoImp.visible) posizionaPannelloImp(); }
-  // Rotellina: nel menu con la scritta, nelle lezioni nella barra fissa. Su desktop e' il pulsante in alto a destra.
+  // Rotellina: nel menu di navigazione con la scritta, nelle lezioni nella barra fissa. Su desktop e' il pulsante in alto a destra.
   function aggiungiRotellina(gruppo, pos, inclina = 0, lato = 0.12, testo = '') {
     const r = new Pulsante3D(testo, testo ? 0.5 : lato, testo ? 0.14 : lato, apriImpostazioni, 'ingranaggio');
     r.mesh.position.copy(pos); r.mesh.rotation.x = inclina;
@@ -247,8 +273,6 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   }
   document.getElementById('impostazioni')?.addEventListener('click', apriImpostazioni);
   aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.7, -0.5), -0.6);
-  aggiungiRotellina(gruppoMenu, locale(0, yMenu - 0.02, -1.0), 0, 0.16, 'Impostazioni');
-  rigaInfoMenu.mesh.position.copy(locale(0, yMenu - 0.14, -1.0)); gruppoMenu.add(rigaInfoMenu.mesh);
 
   // =====================================================================================
   // LEZIONE IN CORSO
@@ -324,7 +348,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     barra.visible = false; gruppoMenu.visible = true;
     aggiornaMenu();
     vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.4, -1.0), 1.5, 0, 0.1);
-    guida(`<b>${inSviluppo ? 'Area sviluppo (lezioni non approvate)' : 'Lezioni VR'}.</b> Scegli una lezione cliccando il pulsante.`);
+    guida(`<b>${inSviluppo ? 'Area sviluppo (lezioni non approvate)' : 'Lezioni VR'}.</b> Scegli la materia, poi l'esperienza: usa i pulsanti Indietro / Avanti.`);
   }
 
   // Oggetti grandi spostabili con la presa laterale: la scheda, il menu, il pannello Impostazioni
@@ -408,7 +432,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   });
 
   tornaAlMenu();
-  // Apertura diretta di una lezione: lezioni.html?l=scienze/dna-RICA (utile per i docenti che provano la loro lezione)
+  // Apertura diretta di una lezione: index.html?l=scienze/dna-RICA (utile per i docenti che provano la loro lezione)
   const richiesta = new URLSearchParams(location.search).get('l');
   const daAprire = lezioni.find((x) => x.percorso === richiesta);
   if (daAprire) avviaLezione(daAprire);

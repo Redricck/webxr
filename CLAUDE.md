@@ -3,7 +3,8 @@
 Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser) per il visore Pico 4 della scuola e altri dispositivi. Cartella: `C:\Users\Samsung\webXR`. Il proprietario è Riccardo; lingua di app, commenti e messaggi: **italiano**.
 
 ## Piattaforma a lezioni (in costruzione, dal 2026-12-01; piano in `piano/piano-moduli-e-fisica.md`)
-- `comune/piattaforma.js` = parte fissa (scena, controller, menu da catalogo, barra Ricentra/Menu/rotellina, Impostazioni, Info). Pagine: `lezioni.html` (studenti) e `sviluppo.html` (area sviluppo). Versione: `python strumenti/aggiorna-piattaforma.py 2.N`.
+- `comune/piattaforma.js` = parte fissa (scena, controller, menu da catalogo, barra Ricentra/Menu/rotellina, Impostazioni, Info). Pagine: `index.html` = pagina principale (studenti; `lezioni.html` rimanda li) e `sviluppo.html` (area sviluppo). Versione: `python strumenti/aggiorna-piattaforma.py 2.N`.
+- Menu (v2.4): pagina di partenza = scelta della MATERIA; poi le esperienze della materia, scritte "titolo - codice" (niente stelle, che restano salvate ma non mostrate); riga di navigazione Indietro | Impostazioni | Avanti (liste a pagine di 4). La rotellina ha il centro pieno (niente buco).
 - Una lezione = cartella `lezioni/<materia>/<nome>-<CODICE>/` (approvate) oppure `sviluppo/<materia>/<nome>-<CODICE>/` (non approvate) con `lezione.json` + `lezione.js` (`export default { avvia(ctx), aggiorna(t), chiudi() }`). Si aggiunge una riga a `catalogo.json` dell'area.
 - CODICE = prime 2 lettere del nome + prime 2 del cognome dell'autore (Riccardo Callà = RICA; Elisabetta Ruffa = ELRU), registrato in `autori.json`. Omonimie: numero (RICA2).
 - Approvazione: la danno Riccardo e il docente richiedente (`stato: revisionata` + `revisione` in `lezione.json`); solo allora la cartella passa da `sviluppo/` a `lezioni/`.
