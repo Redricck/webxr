@@ -30,16 +30,23 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const RIGA_INFO = `Lezioni VR · v${versione}${inSviluppo ? ' · AREA SVILUPPO' : ''}`;
 
   // --- Catalogo e dati delle lezioni (testi e dati stanno nei JSON, non nel codice) ---
-  const dirArea = new URL(`./${area}/`, new URL('../', import.meta.url));   // la cartella "lezioni/" o "sviluppo/" accanto a comune/
+  // La pagina principale (area 'lezioni') mostra anche le lezioni in sviluppo (colore rosato = bozza non approvata);
+  // l'area sviluppo mostra solo quelle in sviluppo.
+  const aree = inSviluppo ? ['sviluppo'] : ['lezioni', 'sviluppo'];
   const leggi = async (url) => (await fetch(`${url}?v=${versione}`)).json();
-  const catalogo = await leggi(new URL('catalogo.json', dirArea).href);
   const lezioni = [];
-  for (const percorso of catalogo.lezioni || []) {
-    try {
-      const base = new URL(`${percorso}/`, dirArea);
-      const meta = await leggi(new URL('lezione.json', base).href);
-      lezioni.push({ percorso, base, meta });
-    } catch (e) { console.warn('Lezione non caricabile:', percorso, e); }
+  let catalogo = { materie: [] };
+  for (const a of aree) {
+    const dirArea = new URL(`./${a}/`, new URL('../', import.meta.url));   // la cartella "lezioni/" o "sviluppo/" accanto a comune/
+    const cat = await leggi(new URL('catalogo.json', dirArea).href);
+    for (const m of cat.materie || []) if (!catalogo.materie.some((x) => x.id === m.id)) catalogo.materie.push(m);
+    for (const percorso of cat.lezioni || []) {
+      try {
+        const base = new URL(`${percorso}/`, dirArea);
+        const meta = await leggi(new URL('lezione.json', base).href);
+        lezioni.push({ percorso, base, meta, area: a });
+      } catch (e) { console.warn('Lezione non caricabile:', percorso, e); }
+    }
   }
 
   // --- Renderer, scena, camera ---
@@ -79,7 +86,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     const p = leggiProgressi(); if ((p[id] || 0) >= stelle) return;
     p[id] = stelle; try { localStorage.setItem(CHIAVE_PROGRESSI, JSON.stringify(p)); } catch (e) { /* ok */ }
   };
-  const idLezione = (l) => `${area}/${l.percorso}`;
+  const idLezione = (l) => `${l.area}/${l.percorso}`;
 
   // =====================================================================================
   // MENU INIZIALE a due livelli, generato da catalogo.json:
@@ -133,8 +140,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   // Dove siamo: { materia: null } = pagina di partenza (scelta della materia); { materia: 'scienze' } = esperienze di quella materia
   const posMenu = { materia: null, pagina: 0 };
   const elementiMenu = () => posMenu.materia === null
-    ? ordine.map((id) => ({ testo: `${nomeMateria(id)}\n${dellaMateria(id).length} ${dellaMateria(id).length === 1 ? 'esperienza' : 'esperienze'}`, stato: 'normale', azione: () => apriMateria(id) }))
-    : dellaMateria(posMenu.materia).map((l) => ({ testo: `${l.meta.titolo} - ${l.meta.codiceAutore}`, stato: inSviluppo ? 'spento' : 'normale', azione: () => avviaLezione(l) }));
+    ? ordine.map((id) => ({ testo: nomeMateria(id), stato: 'normale', azione: () => apriMateria(id) }))
+    : dellaMateria(posMenu.materia).map((l) => ({ testo: `${l.meta.titolo} - ${l.meta.codiceAutore}`, stato: l.area === 'sviluppo' ? 'spento' : 'normale', azione: () => avviaLezione(l) }));
   const nPagine = () => Math.max(1, Math.ceil(elementiMenu().length / PER_PAGINA));
   function apriMateria(id) { posMenu.materia = id; posMenu.pagina = 0; aggiornaMenu(); }
   function menuIndietro() {
