@@ -22,6 +22,7 @@ export default {
     // Il modulo usa il gruppo della lezione come "scena": a fine lezione basta togliere il gruppo
     acqua = new ModuloAcqua(gruppo, dati, tavola);
     await acqua.caricaModelli();   // modelli 3D di Blender (se mancano, resta il disegno semplice)
+    window.__acqua = acqua;   // solo per i test automatici
     acqua.suoni = ctx.audio;
     acqua.vibra = (o, intensita, ms) => ctx.vibra(o, intensita, ms);   // vibrazione del controller che tiene l'oggetto
 

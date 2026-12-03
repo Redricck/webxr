@@ -844,7 +844,7 @@ export class ModuloAcqua {
       m.tenuta = false;
       if (this.vista === 'tensione' || !m.legami || !this.legamiH) { m.libera = false; return; }
       // Torna al suo posto se e' ancora vicina ad altre molecole (i legami a idrogeno la richiamano)
-      const p = o.getWorldPosition(new THREE.Vector3());
+      const p = this._pos(o);
       const vicina = this.molecole.some((x) => x !== m && x.legami && x.g.position.distanceTo(p) < D_TORNA);
       m.libera = !vicina;
       if (this.vista === 'paradosso') return;
@@ -862,6 +862,9 @@ export class ModuloAcqua {
     if (this.assorbenti?.includes(o) && !this._immerso(o)) this._torna(o);
   }
 
+  /** Posizione dell'oggetto nel sistema di coordinate della lezione (la lezione puo' essere spostata in altezza: i confronti con le posizioni di progetto vanno fatti qui). */
+  _pos(o) { return this.scena.worldToLocal(o.getWorldPosition(new THREE.Vector3())); }
+
   /** Riporta un oggetto al suo posto di partenza, dritto. */
   _torna(o) { o.position.copy(o.userData.inizio); o.quaternion.identity(); }
 
@@ -871,12 +874,12 @@ export class ModuloAcqua {
 
   /** true se la base dell'oggetto e' sott'acqua nella vaschetta. */
   _immerso(o) {
-    const base = o.getWorldPosition(new THREE.Vector3()), sup = this.vasca?.centro.y;
+    const base = this._pos(o), sup = this.vasca?.centro.y;
     return this.vasca && this._dentroVasca(base, 0.01) && base.y < sup - 0.003 && base.y > sup - this.vasca.prof - 0.02;
   }
 
   _rilasciaGraffetta(g) {
-    const p = g.getWorldPosition(new THREE.Vector3()), sup = this.vasca.centro.y;
+    const p = this._pos(g), sup = this.vasca.centro.y;
     g.userData.caduta = { da: p.clone(), t0: performance.now() };
     if (this._dentroVasca(p, 0.03) && p.y - sup < 0.05 && p.y > sup - 0.01 && !this.sapone) {
       g.userData.stato = 'galleggia'; g.userData.arrivo = new THREE.Vector3(p.x, sup + 0.002, p.z);
@@ -901,7 +904,7 @@ export class ModuloAcqua {
   _livelloMobile() {
     const t = this.tuboMobile; if (!t) return 0;
     if (!this._immerso(t.g)) return 0;
-    const base = t.g.getWorldPosition(new THREE.Vector3());
+    const base = this._pos(t.g);
     return Math.min(t.lung - 0.005, this.vasca.centro.y - base.y + t.altezza);
   }
 
@@ -1035,8 +1038,8 @@ export class ModuloAcqua {
       dis[n * 2] = 0; dis[n * 2 + 1] = a.distanceTo(b); n++;
     };
     const mol = this.legamiH ? this.molecole.filter((m) => m.legami && m.g.visible && !m.inGas) : [];
-    const P = mol.map((m) => m.g.getWorldPosition(new THREE.Vector3()));
-    const atomi = mol.map((m) => ({ O: m.g.userData.centro.getWorldPosition(new THREE.Vector3()), H: m.g.userData.H.map((h) => h.getWorldPosition(new THREE.Vector3())) }));
+    const P = mol.map((m) => this._pos(m.g));
+    const atomi = mol.map((m) => ({ O: this._pos(m.g.userData.centro), H: m.g.userData.H.map((h) => this._pos(h)) }));
     const conta = mol.map(() => 0), teso = mol.map(() => 0);
     const c = new THREE.Color();
     for (let i = 0; i < mol.length; i++) for (let j = i + 1; j < mol.length; j++) {
@@ -1071,11 +1074,11 @@ export class ModuloAcqua {
     this.frecce.forEach((F, i) => {
       const m = usa ? this.evidenziate[i] : null;
       if (!m) { for (const a of F.vicine) a.visible = false; F.ris.visible = false; if (F.etichetta) F.etichetta.visible = false; return; }
-      const p = m.g.getWorldPosition(new THREE.Vector3()), somma = new THREE.Vector3();
+      const p = this._pos(m.g), somma = new THREE.Vector3();
       let k = 0;
       for (const o of this.molecole) {
         if (o === m || !o.g.visible) continue;
-        const d = o.g.getWorldPosition(new THREE.Vector3()).sub(p); const len = d.length();
+        const d = this._pos(o.g).sub(p); const len = d.length();
         if (len > R_VICINE || len < 1e-4 || k >= F.vicine.length) continue;
         d.divideScalar(len); somma.add(d);
         const a = F.vicine[k++]; a.position.copy(p); a.setDirection(d); a.setLength(0.05, 0.012, 0.008); a.visible = true;
@@ -1135,7 +1138,7 @@ export class ModuloAcqua {
     if (m) {
       const cg = this.contagocce;
       if (cg && cg.userData.tenuto && ora - m.ultimaGoccia > 600 && !this.prev) {
-        const punta = cg.getWorldPosition(new THREE.Vector3());
+        const punta = this._pos(cg);
         if (Math.hypot(punta.x - m.c.x, punta.z - m.c.z) < m.R + 0.03 && punta.y > m.c.y + 0.03 && punta.y < m.c.y + 0.35) {
           m.ultimaGoccia = ora; this._gocciaMoneta(punta);
         }
