@@ -7,7 +7,8 @@
 //   esecuzione.js      la posizione nel brano, l'orchestra che segue, le corone e il punteggio
 //   campionatore.js    i suoni dell'orchestra: campioni veri (cartella campioni/), espressione per famiglia
 //   sintetizzatore.js  suoni generati in codice (riserva se i campioni non si caricano) e applauso
-//   orchestra.js       musicisti, palcoscenico e pubblico in 3D
+//   orchestra.js       disposizione dell'orchestra; versione stilizzata di riserva
+//   musicisti.js       musicisti e sala modellati in Blender (cartella modelli/)
 //   brano.json         le note (arrangiamento dell'Inno alla gioia), la dinamica richiesta, le corone
 //   testi.json         tutti i testi
 import { FONT } from 'comune/menu.js';
@@ -35,6 +36,12 @@ export default {
     scena.background = new THREE.Color(0x0b0d16);
     S.orch = new Orchestra(gruppo, brano.sezioni);
     S.sint = new Orchestrale(audio, brano.sezioni, { base: new URL('campioni/', import.meta.url).href, versione: new URL(import.meta.url).searchParams.get('v') || '' });
+    // Modelli di Blender: arrivano quando sono pronti; se mancano, resta l'orchestra costruita a codice
+    const stato = S;
+    ctx.importa('./musicisti.js').then(async (m) => {
+      const modelli = await m.caricaModelli();
+      if (S === stato) S.orch.usaModelli(m, modelli);
+    }).catch((e) => console.warn('Modelli di Blender non caricati, uso quella stilizzata:', e));
     S.esec = new Esecuzione(brano, {
       suona: (sez, nota, ritardo, durata, opz) => { S.sint.suona(sez, nota, ritardo, durata, opz); S.orch.nota(sez, durata); },
       rilascia: () => S.sint.rilascia(),
@@ -154,7 +161,7 @@ export default {
     if (!S) return null;
     const e = S.esec;
     return { fase: S.fase, stato: e.stato, pos: e.pos, bpm: e.bpm, bpmObiettivo: e.bpmObiettivo, punti: e.punti, stelle: e.stelle, sintonia: e.sintonia,
-      giudizio: e.giudizio, dinamica: S.dinSmussata, chiusura: e.chiusura, musicisti: S.orch.nMusicisti, notePronte: !!S.sint.ac, vive: S.sint.vive.size, ...S.sint.diagnosi() };
+      giudizio: e.giudizio, dinamica: S.dinSmussata, chiusura: e.chiusura, musicisti: S.orch.nMusicisti, modelli: S.orch.nModelli, notePronte: !!S.sint.ac, vive: S.sint.vive.size, ...S.sint.diagnosi() };
   },
 };
 
@@ -188,7 +195,7 @@ function evento(nome, d) {
     case 'parti': case 'riparti': imposta('suona'); break;
     case 'ferma': imposta('ferma'); break;
     case 'corona': imposta(d.fine ? 'coronaFine' : 'corona'); break;
-    case 'giudizio': S.giudizio = d; break;
+    case 'giudizio': S.giudizio = d; if (d.tempo === 'Fuori tempo') S.orch.richiamo(); break;
     case 'fine': {
       S.fase = 'fine'; S.stelleFinali = d.stelle;
       S.messaggio = S.testi.fine[d.stelle] + ' ' + S.testi.fineDettaglio; S.stato = 'fine';

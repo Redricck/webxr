@@ -91,7 +91,7 @@ Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` e' vuota finche' 
 Pagina: `.../sviluppo.html` (oppure `.../index.html` = pagina principale per gli studenti, per ora senza lezioni approvate).
 Da guardare: 1) la pagina di partenza mostra le materie (Scienze, Fisica); 2) premendo una materia compaiono le esperienze con la scritta "titolo - codice", senza stelle; 3) sotto, i pulsanti Indietro / Impostazioni / Avanti funzionano col grilletto (Indietro dalla prima pagina torna alle materie); 4) la rotellina e' piena, senza buco; 5) le Impostazioni si aprono dal pulsante nel menu e anche dalla rotellina nelle lezioni.
 
-## Dirigi l'orchestra (piattaforma v2.7, `.../sviluppo.html`, materia Musica)
+## Dirigi l'orchestra (piattaforma v2.10, `.../sviluppo.html`, materia Musica)
 1. Menu > **Musica** > **Dirigi l'orchestra - RICA**. Prima di premere Inizia puoi provare la bacchetta: a ogni colpo compare un cerchio bianco.
 2. Premi **Inizia** e dai **due colpi** dall'alto verso il basso: il secondo e' l'attacco e dice il tempo. Poi batti il tempo con colpi regolari (anche 60-130 al minuto).
 3. Colpi piccoli = piano, colpi larghi = forte. Il rombo giallo del cruscotto e' la dinamica che chiede lo spartito.
