@@ -1,4 +1,5 @@
-// L'orchestra e il teatro in 3D: musicisti stilizzati "low poly" costruiti a codice (nessun modello da scaricare).
+// L'orchestra e la sala in 3D. Di norma si usano i modelli fatti in Blender (musicisti.js + cartella modelli/);
+// quello che segue costruisce a codice un'orchestra stilizzata "low poly", usata finche' i modelli non arrivano o se mancano.
 // Pochi oggetti, per il visore: ogni musicista e' fatto di 4-5 pezzi (le parti ferme sono fuse in una sola geometria
 // con i colori nei vertici), il pubblico e' disegnato con due soli oggetti "istanziati".
 import * as THREE from 'three';
@@ -177,11 +178,11 @@ class Musicista {
 const POSTI = {
   violini1:     { tipo: 'violino',     r: 2.0, theta: [-66, -48, -30, -12] },
   violini2:     { tipo: 'violino',     r: 2.0, theta: [6, 24, 42] },
-  viole:        { tipo: 'viola',       r: 2.9, theta: [12, 28] },
-  violoncelli:  { tipo: 'violoncello', r: 2.9, theta: [44, 58, 72] },
-  contrabbassi: { tipo: 'contrabbasso', r: 3.7, theta: [52, 66] },
-  flauti:       { tipo: 'flauto',      r: 3.7, theta: [-24, -8] },
-  corni:        { tipo: 'corno',       r: 3.7, theta: [8, 24] },
+  viole:        { tipo: 'viola',       r: 3.0, theta: [12, 28] },
+  violoncelli:  { tipo: 'violoncello', r: 3.0, theta: [44, 58, 72] },
+  contrabbassi: { tipo: 'contrabbasso', r: 3.85, theta: [52, 66] },
+  flauti:       { tipo: 'flauto',      r: 3.95, theta: [-24, -8] },
+  corni:        { tipo: 'corno',       r: 3.95, theta: [8, 24] },
 };
 
 export class Orchestra {
@@ -213,17 +214,46 @@ export class Orchestra {
     if (s) s.attivita = Math.min(1, Math.max(s.attivita, 0.6 + Math.min(durata, 2) * 0.2));
   }
 
+  /**
+   * Mette musicisti e sala fatti in Blender al posto di quelli a codice. `mod` e' il modulo musicisti.js,
+   * `modelli` quello che restituisce caricaModelli(). Si prepara tutto prima di togliere il vecchio: se qualcosa
+   * manca, parte un errore e resta l'orchestra stilizzata.
+   */
+  usaModelli(mod, modelli) {
+    const nuovo = new THREE.Group(), banco = new mod.Banco(nuovo, modelli), coppie = [];
+    let seq = 0;
+    for (const s of this.sezioni) for (const m of s.musicisti) coppie.push([m, new mod.Musicista3D(banco, m.tipo, seq++, m.gruppo.position, m.gruppo.rotation.y)]);
+    banco.chiudiElenco();
+    const sala = mod.costruisciSala(modelli);
+    for (const [m, modello] of coppie) { this.gruppo.remove(m.gruppo); m.modello = modello; }
+    this.gruppo.remove(this.teatro);
+    this.gruppo.add(sala.gruppo, nuovo);
+    this.banco = banco; this.sala = sala;
+  }
+
+  /** Il direttore e' andato fuori tempo: i musicisti modellati alzano lo sguardo. */
+  richiamo() {
+    for (const s of this.sezioni) for (const m of s.musicisti) m.modello?.richiama();
+  }
+
+  /** Quanti musicisti usano un modello di Blender (per i test). */
+  get nModelli() { return this.sezioni.reduce((n, s) => n + s.musicisti.filter((m) => m.modello).length, 0); }
+
   anima(t, dt, pos, din, suona) {
     for (const s of this.sezioni) {
       s.attivita = Math.max(0, s.attivita - dt * 0.45);
-      for (const m of s.musicisti) m.anima(t, pos, s.attivita, din, suona);
+      for (const m of s.musicisti) {
+        if (m.modello) m.modello.anima(t, dt, pos, s.attivita, din, suona);
+        else m.anima(t, pos, s.attivita, din, suona);
+      }
     }
+    this.banco?.aggiorna();
     this._animaPubblico(t, dt);
   }
 
   // ---------- Teatro: palcoscenico, tenda, podio, pubblico ----------
   _costruisciTeatro() {
-    const g = this.gruppo;
+    const g = this.teatro = new THREE.Group(); this.gruppo.add(g);     // tutto insieme: la sala di Blender lo sostituisce
     // Pavimento di legno (texture piccola che si ripete)
     const c = document.createElement('canvas'); c.width = 64; c.height = 64;
     const x = c.getContext('2d'); x.fillStyle = '#7a5230'; x.fillRect(0, 0, 64, 64);
@@ -275,6 +305,7 @@ export class Orchestra {
     this._posaPubblico(this.applauso, t); this._pubMosso = true;
   }
   _posaPubblico(forza, t) {
+    if (this.sala) { this.sala.posa(forza, t); return; }
     const m4 = new THREE.Matrix4();
     this.pubblico.forEach((p, i) => {
       const salto = forza * (0.5 + 0.5 * Math.sin(t * (7 + (i % 5)) + i)) * 0.07;     // chi applaude si muove un po' su e giu'

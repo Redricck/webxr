@@ -7,3 +7,5 @@ Ora tocca a Riccardo: provare `sviluppo.html` sul Pico 4 (vedi `PROVA-SUL-PICO4.
 Dopo il riscontro: `comune/fisica.js` e la demo del moto del proiettile in `sviluppo/fisica/`; poi eliminare `scienze-vr/` e spostare in `lezioni/` le lezioni approvate (con il docente richiedente).
 
 Novita' (2026-12-03): prototipo `sviluppo/musica/direzione-orchestra-RICA/` (direzione d'orchestra, piattaforma v2.7). Prova sul Pico 4: vedi `PROVA-SUL-PICO4.md`, sezione "Dirigi l'orchestra". Idee per dopo (se piace): piu' brani (altri temi di dominio pubblico), entrate da dare a singole sezioni con la mano sinistra, difficolta' (tempo che cambia), modelli piu' curati da Blender.
+
+Musica (2026-12-03, ramo `musica-modelli-blender`): "Dirigi l'orchestra" ha musicisti e sala modellati in Blender. Riccardo deve dare l'ok alla pubblicazione e provarla sul Pico 4: fluidita' girando la testa, leggibilita' di strumenti e visi dal podio, arco senza scatti, soglie del gesto.
