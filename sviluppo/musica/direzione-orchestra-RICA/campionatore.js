@@ -11,11 +11,13 @@ import { Sintetizzatore } from './sintetizzatore.js';
 
 // Per ogni famiglia: volume [piano, forte], taglio del filtro in Hz [piano, forte], posizione sinistra/destra delle sezioni
 export const FAMIGLIE = {
-  archi:  { volume: [0.90, 1.05], taglio: [1600, 14000] },
-  legni:  { volume: [1.20, 0.90], taglio: [3200, 15000] },
-  ottoni: { volume: [0.50, 1.25], taglio: [800, 9000] },
+  archi:  { volume: [0.95, 1.05], taglio: [7000, 18000] },
+  legni:  { volume: [1.15, 0.90], taglio: [8000, 18000] },
+  ottoni: { volume: [0.50, 1.20], taglio: [1300, 11000] },
 };
 const FAMIGLIA_DI = { archi: 'archi', basso: 'archi', flauto: 'legni', corno: 'ottoni' };
+// Equilibrio tra le sezioni con i campioni (moltiplica il livello di brano.json): senza, i bassi coprono i violini
+const EQUILIBRIO = { violini1: 1.8, violini2: 1.4, viole: 1.2, violoncelli: 0.8, contrabbassi: 0.5, flauti: 0.8, corni: 0.7 };
 const PANORAMA = { violini1: -0.55, violini2: -0.3, viole: 0.25, violoncelli: 0.5, contrabbassi: 0.65, flauti: -0.05, corni: 0.12 };
 
 const nomi = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -75,8 +77,33 @@ export class Orchestrale extends Sintetizzatore {
     return true;
   }
 
+  /** Dinamica generale: il "piano" resta ben udibile anche sulle casse piccole del visore. */
+  _curva(d) { return 0.22 + 0.78 * Math.pow(d, 1.5); }
+
+  /** Sala da concerto: prime riflessioni, poi una coda stereo di 2 secondi che perde via via le frequenze alte. */
+  _sala() {
+    const ac = this.ac, sr = ac.sampleRate, n = Math.floor(sr * 2.0), risposta = ac.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = risposta.getChannelData(c);
+      let basso = 0;
+      for (let i = Math.floor(sr * 0.025); i < n; i++) {
+        const t = i / sr, apertura = 0.75 * Math.exp(-t * 2.2) + 0.08;      // filtro passa basso che si chiude nel tempo
+        basso += apertura * (Math.random() * 2 - 1 - basso);
+        d[i] = basso * Math.exp(-t * 3.3) * Math.min(1, (t - 0.025) / 0.04);
+      }
+      for (const [ms, forza] of (c ? [[17, 0.5], [29, 0.35], [43, 0.3], [61, 0.2]] : [[13, 0.5], [23, 0.4], [37, 0.25], [53, 0.22]])) d[Math.floor(sr * ms / 1000)] += forza;
+    }
+    return risposta;
+  }
+
   _creaCanali() {
     const ac = this.ac;
+    // La sala sostituisce il riverbero breve del sintetizzatore; compressore leggero, per non schiacciare forte e piano
+    this.din.disconnect();
+    const sala = ac.createConvolver(); sala.buffer = this._sala();
+    this.din.connect(this.comp); this.din.connect(sala); sala.connect(this.umido);
+    this.sala = sala; this.umido.gain.value = 0.5;
+    this.comp.threshold.value = -10; this.comp.ratio.value = 2;
     this.famiglie = {};
     for (const nome of Object.keys(FAMIGLIE)) {
       const filtro = ac.createBiquadFilter(); filtro.type = 'lowpass'; filtro.Q.value = 0.5;
@@ -86,7 +113,7 @@ export class Orchestrale extends Sintetizzatore {
     }
     this.canali = new Map();
     for (const s of this.sezioni.values()) {
-      const g = ac.createGain(); g.gain.value = s.livello ?? 0.5;
+      const g = ac.createGain(); g.gain.value = (s.livello ?? 0.5) * (EQUILIBRIO[s.id] ?? 1);
       const uscita = this.famiglie[FAMIGLIA_DI[s.tipo] || 'archi'].filtro;
       if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = PANORAMA[s.id] ?? 0; g.connect(p); p.connect(uscita); }
       else g.connect(uscita);
@@ -144,7 +171,7 @@ export class Orchestrale extends Sintetizzatore {
     if (sorgente.detune) sorgente.detune.value = (Math.random() - 0.5) * 8;         // pochi centesimi: due sezioni non suonano identiche
     if (c.fineAnello > c.inizioAnello) { sorgente.loop = true; sorgente.loopStart = c.inizioAnello; sorgente.loopEnd = c.fineAnello; }
     // Inviluppo: attacco piu' secco quando il gesto e' forte, rilascio morbido
-    const attacco = Math.min(mescola(0.09, 0.015, this.dinamica), durata * 0.4), rilascio = 0.22;
+    const attacco = Math.min(mescola(0.07, 0.015, this.dinamica), durata * 0.4), rilascio = 0.38;       // coda lunga: le note si legano
     const inv = ac.createGain(), v = c.volume ?? 1;
     inv.gain.setValueAtTime(0.0001, t0);
     inv.gain.linearRampToValueAtTime(v, t0 + attacco);
@@ -165,6 +192,7 @@ export class Orchestrale extends Sintetizzatore {
   chiudi() {
     super.chiudi();
     this.chiuso = true;
+    this.sala?.disconnect(); this.sala = null;
     if (this.famiglie) for (const n of Object.values(this.famiglie)) n.volume.disconnect();
     this.famiglie = null; this.canali = null; this.strumenti = null; this.grezzi = null; this.mappa = null;     // libera la memoria dei campioni
   }

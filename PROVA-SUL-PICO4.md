@@ -104,8 +104,8 @@ Da guardare e riferirmi:
 - Il suono parte puntuale (ritardo tra colpo e nota)? Scatti, quando suonano tutti? (riverbero: `sintetizzatore.js`; se pesa, si toglie)
 - Il suono e' gradevole? Gli strumenti si distinguono? (campioni veri; nel forte gli ottoni si aprono, nel piano il flauto resta udibile)
 - Latenza: tra il punto basso del colpo e la nota si sente un ritardo? Gli archi sono pronti o "entrano molli"? A 120 battiti al minuto?
-- Caricamento: la prima volta (circa 1,1 MB) quanto passa prima che il suono cambi da sintetico a orchestrale? Prova anche premendo Inizia subito.
-- Memoria e peso: dopo 4 o 5 Ricomincia, e uscendo e rientrando nella lezione, il browser resta fluido o si chiude/ricarica? (circa 25 MB di audio in memoria)
+- Caricamento: la prima volta (circa 2 MB) quanto passa prima che il suono cambi da sintetico a orchestrale? Prova anche premendo Inizia subito.
+- Memoria e peso: dopo 4 o 5 Ricomincia, e uscendo e rientrando nella lezione, il browser resta fluido o si chiude/ricarica? (circa 50 MB di audio in memoria; la sala di 2 secondi pesa sul processore)
 - Scricchiolii o interruzioni quando suonano tutti, soprattutto sulle corone e girando la testa?
 - Volume con le casse del visore: contrabbassi e violoncelli si sentono? Applauso e orchestra sono equilibrati?
 - L'orchestra e i musicisti si vedono bene dal podio? Il pubblico ai lati si nota?

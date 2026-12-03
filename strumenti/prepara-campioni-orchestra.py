@@ -1,7 +1,7 @@
 """Prepara i campioni dell'orchestra per la lezione "Dirigi l'orchestra".
 
 Sorgente: VSCO 2 Community Edition (Versilian Studios), licenza CC0, https://github.com/sgossner/VSCO-2-CE
-Si prende un solo livello di dinamica e una nota ogni 3-4 semitoni per strumento; ogni file viene portato in mono,
+Si prende un solo livello di dinamica e una nota ogni 3-4 semitoni per strumento; ogni file viene tenuto in stereo,
 tagliato dal silenzio iniziale, accorciato a 5 secondi, reso ripetibile ad anello (per le corone), normalizzato e
 compresso in OGG Vorbis. L'intonazione e' MISURATA sul file (non ci si fida del nome) e scritta in campioni.json.
 
@@ -61,15 +61,17 @@ def scarica(cartella):
     print(f'originali: {totale / 1e6:.1f} MB in {cartella}')
 
 
-def leggi(percorso):
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(percorso), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
+def leggi(percorso, canali=2):
+    """Restituisce un array (campioni, canali)."""
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(percorso), '-ac', str(canali), '-ar', str(SR), '-f', 'f32le', '-'],
                        capture_output=True, check=True)
-    return np.frombuffer(r.stdout, dtype=np.float32).astype(np.float64)
+    return np.frombuffer(r.stdout, dtype=np.float32).astype(np.float64).reshape(-1, canali)
 
 
 def inviluppo(x, finestra):
     n = max(1, int(finestra * SR))
-    c = np.concatenate([[0.0], np.cumsum(x * x)])
+    q = x * x if x.ndim == 1 else np.mean(x * x, axis=1)
+    c = np.concatenate([[0.0], np.cumsum(q)])
     i = np.arange(len(x))
     a, b = np.clip(i - n // 2, 0, len(x)), np.clip(i + n // 2, 0, len(x))
     return np.sqrt(np.maximum(c[b] - c[a], 0) / np.maximum(b - a, 1))
@@ -77,7 +79,7 @@ def inviluppo(x, finestra):
 
 def misura_midi(x, atteso):
     """Nota realmente suonata (con i decimali), cercata con l'autocorrelazione entro un'ottava e mezzo da quella attesa."""
-    seg = x[int(0.8 * SR): int(0.8 * SR) + 65536]
+    seg = x[int(0.8 * SR): int(0.8 * SR) + 65536].sum(axis=1)
     seg = (seg - seg.mean()) * np.hanning(len(seg))
     sp = np.fft.rfft(seg, 2 * len(seg))
     ac = np.fft.irfft(np.abs(sp) ** 2)[:len(seg)]
@@ -109,7 +111,7 @@ def lavora(x):
         spinta[:arrivo] = np.clip(ATTACCO * riferimento / np.maximum(env[:arrivo], 1e-6), 1, 4)
         n = int(0.05 * SR)
         spinta = np.convolve(np.pad(spinta, n, mode='edge'), np.ones(n) / n, mode='same')[n:-n]
-        x *= spinta
+        x *= spinta[:, None]
     fine = min(len(x), int(DURATA * SR))
     # Se la registrazione e' corta (o si spegne prima), l'anello si accorcia
     env = inviluppo(x, 0.4)
@@ -124,14 +126,14 @@ def lavora(x):
     meta = np.mean(env[a:b])
     guadagno = np.clip(meta / np.maximum(env, 1e-6), 0.6, 1.7)
     peso = np.clip((np.arange(len(x)) - (a - sf)) / max(sf, 1), 0, 1)
-    x *= 1 + (guadagno - 1) * peso
+    x *= (1 + (guadagno - 1) * peso)[:, None]
     # Dissolvenza a potenza costante: la fine dell'anello diventa uguale a cio' che precede il suo inizio
-    k = np.linspace(0, np.pi / 2, sf)
+    k = np.linspace(0, np.pi / 2, sf)[:, None]
     x[b - sf:b] = x[b - sf:b] * np.cos(k) + x[a - sf:a] * np.sin(k)
     coda = len(x) - b
     x[b:] = x[a:a + coda]
     rampa = int(0.005 * SR)
-    x[:rampa] *= np.linspace(0, 1, rampa)
+    x[:rampa] *= np.linspace(0, 1, rampa)[:, None]
     x *= RMS / np.sqrt(np.mean(x[a:b] ** 2))
     picco = np.max(np.abs(x))
     volume = 1.0
@@ -142,8 +144,8 @@ def lavora(x):
 
 
 def scrivi_ogg(x, percorso):
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-',
-                    '-c:a', 'libvorbis', '-qscale:a', '3', '-map_metadata', '-1', str(percorso)],
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-',
+                    '-c:a', 'libvorbis', '-qscale:a', '4', '-map_metadata', '-1', str(percorso)],
                    input=x.astype(np.float32).tobytes(), check=True)
 
 
@@ -182,7 +184,7 @@ def main():
             print(f'{nome:28s} midi {preciso:6.2f} (atteso {atteso})  durata {len(x) / SR:.2f}s  anello {a:.2f}-{b:.2f}')
         mappa['strumenti'][strumento] = lista
     (arg.uscita / 'campioni.json').write_text(json.dumps(mappa, indent=1), encoding='utf-8')
-    print(f'\n{peso / 1e6:.2f} MB compressi; in memoria a 48 kHz circa {secondi * 48000 * 4 / 1e6:.0f} MB')
+    print(f'\n{peso / 1e6:.2f} MB compressi; in memoria a 48 kHz circa {secondi * 48000 * 8 / 1e6:.0f} MB')
     for a in avvisi:
         print('ATTENZIONE intonazione:', a, file=sys.stderr)
 

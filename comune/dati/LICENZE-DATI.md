@@ -39,4 +39,4 @@
 - VSCO 2 Community Edition (Versilian Studios; registrazioni di Sam Gossner e Simon Dalzell), https://github.com/sgossner/VSCO-2-CE, commit `4403009`.
 - Licenza CC0 1.0 (dominio pubblico): uso e ridistribuzione liberi; l'attribuzione non e' obbligatoria, la teniamo per correttezza.
 - Usati 27 file: violini, viole, violoncelli (sezioni), contrabbasso solo, flauto, corno; un solo livello di dinamica.
-- Modificati con `strumenti/prepara-campioni-orchestra.py`: mono, 4,8 s, attacco reso piu' pronto, anello per le note lunghe, volume pareggiato, OGG Vorbis (1,1 MB in tutto).
+- Modificati con `strumenti/prepara-campioni-orchestra.py`: stereo, 4,8 s, attacco reso piu' pronto, anello per le note lunghe, volume pareggiato, OGG Vorbis (2 MB in tutto).

@@ -97,7 +97,7 @@ const controllo = (nome, ok, dettaglio = '') => { if (!ok) errori++; console.log
   controllo('la corona resta tenuta oltre la lunghezza del campione', r.corona[2] > r.corona[0] * 0.6, r.corona.map((x) => x.toFixed(3)).join(' '));
   controllo('lo stacco spegne la corona', r.stacco[1] < r.stacco[0] * 0.02, r.stacco.map((x) => x.toFixed(4)).join(' '));
   controllo('tutti insieme fortissimo senza distorsione', r.picco < 1, r.picco.toFixed(2));
-  controllo('memoria dei campioni sotto 40 MB', r.memoria < 40e6, (r.memoria / 1e6).toFixed(1) + ' MB');
+  controllo('memoria dei campioni sotto 60 MB', r.memoria < 60e6, (r.memoria / 1e6).toFixed(1) + ' MB');
   controllo('senza campioni suona la riserva sintetizzata', r.riserva.suono === 'riserva' && r.riserva.notePerSintesi === 1 && r.riserva.volume > 0.003, JSON.stringify(r.riserva));
 
   await browser.close(); server.close();
