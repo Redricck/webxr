@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { PannelloTesto } from 'comune/pannello.js';
 import { Pulsante3D } from 'comune/menu.js';
+import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 
 /** Viste del modulo, nell'ordine dei pulsanti. */
 export const VISTE_ACQUA = ['paradosso', 'coesione', 'adesione', 'tensione', 'moneta', 'capillarita'];
@@ -41,6 +42,7 @@ const COLORI = { O: 0xe0453a, H: 0xf2f2f2, S: 0xf2d24e };
 const AZZURRO = new THREE.Color(0x8fd3ff), ARANCIO = new THREE.Color(0xffa040), CIANO = new THREE.Color(0x3ff0d0);
 const virg = (v) => String(v).replace('.', ',');
 const gradi = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' °C';
+const TINTA_OK = 'rgba(22,86,50,0.94)', TINTA_NO = 'rgba(100,32,32,0.94)';   // sfondo del pannello nel feedback della Sfida
 const VERDE = '#6fe38a', ROSSO = '#ff9c7a', GIALLO = '#ffd166';
 
 /**
@@ -113,8 +115,9 @@ export class ModuloAcqua {
     }));
 
     // Pannello del modulo e pulsanti propri (Avanti, previsioni, risposte della sfida)
-    this.pannello = new PannelloTesto(1.1, 0.55, 1280);
-    this.pannello.mesh.position.set(0, 1.8, -1.0);
+    this.pannello = new PannelloTesto(1.2, 0.66, 1280);
+    this.pannello.mesh.position.set(0, 1.86, -1.0);
+    this.pannello.mesh.rotation.x = 0.28;   // inclinato verso chi guarda dal basso: si legge senza alzare troppo la testa
     scena.add(this.pannello.mesh);
     this.premibiliFissi = [];
     this.btnAvanti = new Pulsante3D('Perché? ▸', 0.26, 0.09, () => this._paginaParadosso(this.paginaTesto ? this.pagina + 1 : this.pagina));
@@ -136,7 +139,47 @@ export class ModuloAcqua {
       this.gruppoRisposte.add(p.mesh); this.premibiliFissi.push(p.mesh);
       return p;
     });
+    // Indicatore di progresso della Sfida: un pallino per domanda (grigio = da fare, giallo = in corso, verde = giusta, arancio = al 2o tentativo, rosso = sbagliata)
+    this.gruppoPallini = new THREE.Group(); this.gruppoPallini.position.set(0, 1.5, -0.93); scena.add(this.gruppoPallini); this.gruppoPallini.visible = false;
+    this.pallini = [];
     this.mostra(false);
+  }
+
+  /** Ridisegna i pallini della Sfida in base allo stato (`esiti[i]`: 'ok' | 'quasi' | 'no' | undefined). */
+  _pallini() {
+    const s = this.sfida; if (!s) { this.gruppoPallini.visible = false; return; }
+    const n = s.domande.length;
+    while (this.pallini.length < n) { const m = new THREE.Mesh(this.geoSfera, new THREE.MeshBasicMaterial({ color: 0x55607a })); m.raycast = () => {}; this.gruppoPallini.add(m); this.pallini.push(m); }
+    const col = { ok: 0x6fe38a, quasi: 0xffa040, no: 0xff6a5a };
+    this.pallini.forEach((m, i) => {
+      m.visible = i < n; m.position.x = (i - (n - 1) / 2) * 0.07;
+      const stato = s.esiti[i];
+      m.material.color.setHex(stato ? col[stato] : (i === s.i ? 0xffd166 : 0x55607a));
+      m.scale.setScalar(i === s.i && !stato ? 0.021 : 0.015);
+    });
+    this.gruppoPallini.visible = true;
+  }
+
+  // ---------- Modelli 3D (Blender) ----------
+
+  /**
+   * Carica i modelli fatti in Blender (cartella `modelli/`, file GLB leggeri: insetto, contagocce, flacone del sapone).
+   * Se un file manca o non si carica, la lezione usa il disegno semplice fatto in codice: non si blocca mai.
+   */
+  async caricaModelli() {
+    this.modelli = {};
+    const caricatore = new GLTFLoader();
+    await Promise.all(['insetto', 'contagocce', 'flacone'].map(async (nome) => {
+      try { this.modelli[nome] = (await caricatore.loadAsync(new URL(`modelli/${nome}.glb`, import.meta.url).href)).scene; }
+      catch (e) { console.warn('Modello 3D non caricato (uso il disegno semplice):', nome, e?.message || e); }
+    }));
+  }
+
+  /** Copia del modello `nome` (geometrie e materiali condivisi), oppure null se non e' stato caricato. */
+  _modello(nome) {
+    const m = this.modelli?.[nome]; if (!m) return null;
+    const c = m.clone(true); c.traverse((o) => { if (o.isMesh) o.raycast = () => {}; });
+    return c;
   }
 
   // ---------- Stato generale ----------
@@ -152,6 +195,7 @@ export class ModuloAcqua {
   mostra(si) {
     this.attivo = si;
     for (const o of [this.pannello.mesh, this.linee, this.radice]) o.visible = si;
+    if (!si) this.gruppoPallini.visible = false;
     this.btnAvanti.mesh.visible = false; this.gruppoRisposte.visible = false; this.gruppoPrev.visible = false;
     if (!si) { this._pulisci(); this.vista = null; this.sfida = null; }
   }
@@ -172,7 +216,7 @@ export class ModuloAcqua {
     this.legamiH = true; this.btnLegami = null; this.tubiVia = false; this.etTubi = null; this.onda = null; this.contagocce = null;
     this.prev = null; this.gruppoPrev.visible = false;
     this.lineeGeo.setDrawRange(0, 0);
-    this.btnAvanti.mesh.visible = false;
+    this.btnAvanti.mesh.visible = false; this.sfida = null; this._pallini();
   }
 
   /** Apre una vista: 'paradosso', 'coesione', 'adesione', 'tensione', 'moneta', 'capillarita'. */
@@ -188,6 +232,11 @@ export class ModuloAcqua {
   }
 
   // ---------- Pannello ----------
+
+  /** Scrive sul pannello: nessuna riga sotto i 36 px (leggibilita' nel visore); `sfondo` colora il pannello per il feedback. */
+  _scrivi(righe, sfondo = null) {
+    this.pannello.imposta(righe.map((r) => ({ ...r, dimensione: Math.max(r.dimensione || 44, 36) })), sfondo);
+  }
 
   /** Paradosso: tre pagine con il testo della lezione; il pulsante "Perché?" va avanti. */
   _paginaParadosso(n) {
@@ -206,7 +255,7 @@ export class ModuloAcqua {
       righe.push({ testo: d.obiettivo, dimensione: 36 });
       righe.push({ testo: 'Scegli una proprietà con i pulsanti in basso, oppure prova la Sfida.', dimensione: 32, colore: '#9ecbff' });
     }
-    this.pannello.imposta(righe);
+    this._scrivi(righe);
     this.btnAvanti.imposta('normale', ['Perché? ▸', 'Avanti ▸', 'Dall\'inizio ↺'][this.pagina]);
     this.btnAvanti.mesh.visible = true;
   }
@@ -224,7 +273,7 @@ export class ModuloAcqua {
     ];
     if (msg) righe.push({ testo: msg.testo, dimensione: 34, grassetto: true, colore: msg.colore });
     righe.push({ testo: 'Manopola rossa o ◀ ▶: cambia la temperatura. "Legami H": accende/spegne i legami a idrogeno dell\'acqua. "Perché?": torna al testo.', dimensione: 28, colore: '#9ecbff' });
-    this.pannello.imposta(righe);
+    this._scrivi(righe);
     this.btnAvanti.imposta('normale', 'Testo ▸'); this.btnAvanti.mesh.visible = true;
   }
 
@@ -247,7 +296,7 @@ export class ModuloAcqua {
       { testo: `Ruolo biologico: ${p.ruolo}`, dimensione: 33, colore: '#b8f0c8' },
       messaggio ? { testo: messaggio.testo, dimensione: 34, grassetto: true, colore: messaggio.colore } : { testo: istruzioni[this.vista], dimensione: 31, colore: '#9ecbff' },
     ];
-    this.pannello.imposta(righe);
+    this._scrivi(righe);
   }
 
   _pannelloMoneta(msg = null) {
@@ -259,7 +308,7 @@ export class ModuloAcqua {
     ];
     righe.push(msg ? { testo: msg.testo, dimensione: 34, grassetto: true, colore: msg.colore }
       : { testo: 'Prendi il contagocce e tienilo sopra la moneta (oppure premi "Goccia"). Quante gocce ci stanno? Dipende dalla moneta e dalle gocce.', dimensione: 30, colore: '#9ecbff' });
-    this.pannello.imposta(righe);
+    this._scrivi(righe);
   }
 
   _messaggio(testo, colore = GIALLO) { if (this.vista && !this.sfida) this._pannello({ testo, colore }); }
@@ -275,7 +324,7 @@ export class ModuloAcqua {
     if (this.prev) return false;
     const P = PREVISIONI[chiave];
     this.prev = { chiave, poi };
-    this.pannello.imposta([
+    this._scrivi([
       { testo: 'Prima indovina, poi guarda!', dimensione: 50, grassetto: true, colore: GIALLO },
       { testo: P.domanda, dimensione: 42, grassetto: true },
       { testo: this.statPrev.tot ? `Previsioni giuste finora: ${this.statPrev.giuste} su ${this.statPrev.tot}` : 'Scegli una risposta qui sotto.', dimensione: 30, colore: '#9ecbff' },
@@ -341,7 +390,7 @@ export class ModuloAcqua {
     s.scale.set(larghezza, larghezza * 112 / 512, 1); s.renderOrder = 10; s.raycast = () => {};
     return s;
   }
-  _scritta(testo, pos, colore, larghezza) { const s = this._etichetta(testo, colore, larghezza); s.position.copy(pos); this.radice.add(s); return s; }
+  _scritta(testo, pos, colore, larghezza) { const s = this._etichetta(testo, colore, larghezza * 1.35); s.position.copy(pos); this.radice.add(s); return s; }
   /** Sostituisce una scritta con un nuovo testo (stessa posizione). */
   _riscrivi(vecchia, testo, colore, larghezza) {
     const n = this._scritta(testo, vecchia.position, colore, larghezza);
@@ -585,7 +634,9 @@ export class ModuloAcqua {
     flacone.position.set(0.27, 1.16, -0.7); this.radice.add(flacone);
     const tappo = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.025, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
     tappo.position.set(0.27, 1.212, -0.7); this.radice.add(tappo);
-    this.btnSapone = this._comando('Goccia di sapone', 0.3, 0.08, new THREE.Vector3(0.45, 1.34, -0.8), () => {
+    const mFl = this._modello('flacone');
+    if (mFl) { flacone.visible = tappo.visible = false; mFl.position.set(0.27, 1.12, -0.7); this.radice.add(mFl); }
+    this.btnSapone = this._comando('Goccia di sapone', 0.3, 0.08, new THREE.Vector3(0.45, 1.39, -0.8), () => {
       if (this.sapone) { this.avvia('tensione'); return; }    // "Acqua pulita": si ricomincia
       this._prevedi('sapone', () => this._gocciaSapone());
     });
@@ -634,6 +685,11 @@ export class ModuloAcqua {
       g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0.02, 0), new THREE.Vector3(x, 0.03, s * lung * 0.5), piede]), matZ));
       const f = new THREE.Mesh(new THREE.RingGeometry(0.002, 0.008, 12), matF); f.rotation.x = -Math.PI / 2; f.position.copy(piede); g.add(f);
     }
+    const modello = this._modello('insetto');
+    if (modello) {   // modello di Blender: nascondo corpo e zampe disegnati in codice (restano le fossette sull'acqua)
+      for (const o of g.children) if (o === corpo || o.isLine) o.visible = false;
+      g.add(modello);
+    }
     g.scale.setScalar(0.9);
     return g;
   }
@@ -659,6 +715,8 @@ export class ModuloAcqua {
     const dentro = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.002, 0.07, 10), this.matAcqua); dentro.position.y = 0.04; cg.add(dentro);
     const pera = new THREE.Mesh(this.geoSfera, new THREE.MeshStandardMaterial({ color: 0xd63b3b, roughness: 0.6 })); pera.scale.set(0.014, 0.022, 0.014); pera.position.y = 0.125; cg.add(pera);
     const presa = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8), this.matPresa); presa.position.y = 0.075; cg.add(presa);
+    const mCg = this._modello('contagocce');
+    if (mCg) { vetro.visible = dentro.visible = pera.visible = false; cg.add(mCg); }
     cg.position.set(0.25, c.y - 0.01, c.z + 0.05); cg.userData.inizio = cg.position.clone();
     this.scena.add(cg); this.oggetti.push(cg); this.contagocce = cg;
     this._scritta('contagocce: prendimi', new THREE.Vector3(0.25, c.y + 0.19, c.z + 0.05), '#7dffc0', 0.24);
@@ -883,12 +941,12 @@ export class ModuloAcqua {
     mescola(pool);
     const scelte = chiavi.map((k) => pool.find((d) => d.k === k));   // una domanda per ogni proprieta'
     const domande = mescola([...scelte, ...mescola(this._domandeParadosso()).slice(0, Math.max(0, n - scelte.length))]);
-    this.sfida = { domande, i: 0, punti: 0, tentativi: 0, attesa: false };
+    this.sfida = { domande, i: 0, punti: 0, tentativi: 0, attesa: false, esiti: [] };
     this.gruppoRisposte.visible = true;
     this._domanda();
   }
 
-  fermaSfida() { this.sfida = null; this.gruppoRisposte.visible = false; }
+  fermaSfida() { this.sfida = null; this.gruppoRisposte.visible = false; this._pallini(); }
 
   _domanda(esito = null) {
     const s = this.sfida, d = s.domande[s.i];
@@ -899,7 +957,8 @@ export class ModuloAcqua {
       { testo: d.testo, dimensione: 46, grassetto: true },
     ];
     if (esito) righe.push(esito);
-    this.pannello.imposta(righe);
+    this._scrivi(righe, esito?.tinta || null);
+    this._pallini();
   }
 
   _rispondi(i, pulsante) {
@@ -908,13 +967,15 @@ export class ModuloAcqua {
     if (i === d.giusta) {
       const guadagno = s.tentativi === 0 ? 2 : 1; s.punti += guadagno;
       pulsante.imposta('selezionato'); this.suoni?.suono('successo');
-      this._prossima({ testo: `Giusto! ${d.spiegazione} (+${guadagno})`, dimensione: 34, colore: VERDE });
+      s.esiti[s.i] = s.tentativi === 0 ? 'ok' : 'quasi';
+      this._prossima({ testo: `Giusto! ${d.spiegazione} (+${guadagno})`, dimensione: 38, colore: VERDE, tinta: TINTA_OK });
     } else {
       s.tentativi++; pulsante.imposta('spento'); this.suoni?.suono('errore');
       if (s.tentativi >= 2 || d.opzioni.length <= 2) {
         this.risposte[d.giusta].imposta('selezionato');
-        this._prossima({ testo: `Era: ${d.opzioni[d.giusta]}. ${d.spiegazione}`, dimensione: 34, colore: ROSSO });
-      } else this._domanda({ testo: 'Non è questa: riprova (vale 1 punto).', dimensione: 36, colore: ROSSO });
+        s.esiti[s.i] = 'no';
+        this._prossima({ testo: `Era: ${d.opzioni[d.giusta]}. ${d.spiegazione}`, dimensione: 38, colore: ROSSO, tinta: TINTA_NO });
+      } else this._domanda({ testo: 'Non è questa: riprova (vale 1 punto).', dimensione: 38, colore: ROSSO, tinta: TINTA_NO });
     }
   }
 
@@ -926,12 +987,12 @@ export class ModuloAcqua {
       s.i++; s.tentativi = 0; s.attesa = false;
       if (s.i < s.domande.length) { this._domanda(); return; }
       const max = s.domande.length * 2;
-      this.pannello.imposta([
+      this._scrivi([
         { testo: 'Sfida finita!', dimensione: 60, grassetto: true, colore: GIALLO },
         { testo: `Punti: ${s.punti} su ${max}`, dimensione: 48, grassetto: true },
         { testo: 'Premi Sfida per riprovare, o scegli una proprietà.', dimensione: 36, colore: '#9ecbff' },
       ]);
-      this.gruppoRisposte.visible = false; this.sfida = null;
+      this.gruppoRisposte.visible = false; this.sfida = null; this._pallini();
       this.suoni?.suono('successo');
       this.alFineSfida?.(s.punti, max);
     }, 2600);

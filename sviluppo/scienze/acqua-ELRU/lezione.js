@@ -15,11 +15,13 @@ const GUIDA = {
 export default {
   async avvia(ctx) {
     const { THREE, gruppo } = ctx;
+    gruppo.position.y = 0.12;   // tutta la lezione leggermente piu' in alto: meno testa piegata in giu' (il pannello resta alla stessa altezza di prima)
     const { ModuloAcqua, VISTE_ACQUA, NOMI_VISTE_ACQUA } = await ctx.importa('./acqua.js');
     const dati = await ctx.leggiJson('acqua.json');
     const tavola = await ctx.leggiJson('tavola.json');
     // Il modulo usa il gruppo della lezione come "scena": a fine lezione basta togliere il gruppo
     acqua = new ModuloAcqua(gruppo, dati, tavola);
+    await acqua.caricaModelli();   // modelli 3D di Blender (se mancano, resta il disegno semplice)
     acqua.suoni = ctx.audio;
     acqua.vibra = (o, intensita, ms) => ctx.vibra(o, intensita, ms);   // vibrazione del controller che tiene l'oggetto
 
@@ -32,15 +34,36 @@ export default {
       if (acqua.sfida) { apri(acqua.vistaPrima || 'paradosso'); return; }
       acqua.vistaPrima = acqua.vista; acqua.avviaSfida(6);
       btnSfida.imposta('selezionato', 'Esci'); for (const b of Object.values(bottoni)) b.imposta('normale');
+      passo = PERCORSO.length - 1; aggiornaNav();
     }, gruppo, inclina);
     acqua.alFineSfida = (punti, max) => { ctx.registraStelle(stelleDa(punti, max)); btnSfida.imposta('normale', 'Sfida'); };
 
+    // Percorso guidato: Indietro / Avanti scorrono le sei viste e poi la Sfida (ordine della lezione)
+    const PERCORSO = [...VISTE_ACQUA, 'sfida'];
+    const nomePasso = (p) => (p === 'sfida' ? 'Sfida' : NOMI_VISTE_ACQUA[p]);
+    let passo = 0;
+    const vai = (p) => {
+      passo = Math.max(0, Math.min(PERCORSO.length - 1, p));
+      if (PERCORSO[passo] === 'sfida') {
+        if (!acqua.sfida) { acqua.vistaPrima = acqua.vista || 'paradosso'; acqua.avviaSfida(6); btnSfida.imposta('selezionato', 'Esci'); for (const b of Object.values(bottoni)) b.imposta('normale'); }
+        ctx.guida(`<b>Passo ${passo + 1} di ${PERCORSO.length} · Sfida.</b> Rispondi alle domande: i pallini sopra le risposte mostrano a che punto sei.`);
+      } else apri(PERCORSO[passo]);
+      aggiornaNav();
+    };
+    const btnIndietro = ctx.pulsante('◂ Indietro', 0.24, 0.1, new THREE.Vector3(-0.3, 0.85, -0.55), () => vai(passo - 1), gruppo, inclina);
+    const btnAvanti = ctx.pulsante('Avanti ▸', 0.3, 0.1, new THREE.Vector3(0.3, 0.85, -0.55), () => vai(passo + 1), gruppo, inclina);
+    function aggiornaNav() {
+      btnIndietro.imposta(passo === 0 ? 'disattivo' : 'normale', passo === 0 ? '◂' : `◂ ${nomePasso(passo - 1)}`);
+      btnAvanti.imposta(passo === PERCORSO.length - 1 ? 'disattivo' : 'normale', passo === PERCORSO.length - 1 ? 'Fine' : `${nomePasso(passo + 1)} ▸`);
+    }
+
     function apri(vista) {
+      passo = Math.max(0, PERCORSO.indexOf(vista)); aggiornaNav();
       acqua.mostra(true); acqua.avvia(vista);
       for (const [v, b] of Object.entries(bottoni)) b.imposta(v === vista ? 'selezionato' : 'normale');
       btnSfida.imposta('normale', 'Sfida');
-      ctx.vista(new THREE.Vector3(0, 1.25, -0.85), 1.3, 0, 0.14);
-      ctx.guida(`<b>L'acqua · ${NOMI_VISTE_ACQUA[vista]}.</b> ${GUIDA[vista]} Visore: grilletto per prendere e premere.`);
+      ctx.vista(new THREE.Vector3(0, 1.37, -0.85), 1.3, 0, 0.14);
+      ctx.guida(`<b>Passo ${passo + 1} di ${PERCORSO.length} · ${NOMI_VISTE_ACQUA[vista]}.</b> ${GUIDA[vista]} Visore: grilletto per prendere e premere.`);
     }
 
     ctx.interazione = {
