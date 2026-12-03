@@ -102,6 +102,11 @@ Da guardare e riferirmi:
 - Il tempo viene riconosciuto bene? Colpi mancati o battiti in piu'? (soglie in `gesto.js`: discesa 0,2 m/s, ampiezza minima 6 cm; dinamica da 7 cm = pp a 38 cm = ff)
 - La bacchetta (30 cm davanti al controller) e il cerchio del battito sono nel punto giusto? Il cruscotto e' leggibile e non copre il gesto? Si sposta con la presa laterale.
 - Il suono parte puntuale (ritardo tra colpo e nota)? Scatti, quando suonano tutti? (riverbero: `sintetizzatore.js`; se pesa, si toglie)
-- Il suono e' gradevole? Gli strumenti si distinguono? (timbri semplici sintetizzati)
+- Il suono e' gradevole? Gli strumenti si distinguono? (campioni veri; nel forte gli ottoni si aprono, nel piano il flauto resta udibile)
+- Latenza: tra il punto basso del colpo e la nota si sente un ritardo? Gli archi sono pronti o "entrano molli"? A 120 battiti al minuto?
+- Caricamento: la prima volta (circa 1,1 MB) quanto passa prima che il suono cambi da sintetico a orchestrale? Prova anche premendo Inizia subito.
+- Memoria e peso: dopo 4 o 5 Ricomincia, e uscendo e rientrando nella lezione, il browser resta fluido o si chiude/ricarica? (circa 25 MB di audio in memoria)
+- Scricchiolii o interruzioni quando suonano tutti, soprattutto sulle corone e girando la testa?
+- Volume con le casse del visore: contrabbassi e violoncelli si sentono? Applauso e orchestra sono equilibrati?
 - L'orchestra e i musicisti si vedono bene dal podio? Il pubblico ai lati si nota?
 - Hand tracking: non previsto (come sul resto della piattaforma, il Pico Browser non lo passa).

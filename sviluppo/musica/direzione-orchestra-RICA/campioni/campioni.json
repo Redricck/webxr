@@ -1,0 +1,216 @@
+{
+ "fonte": "VSCO 2 Community Edition (CC0)",
+ "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+ "sezioni": {
+  "violini1": "violini",
+  "violini2": "violini",
+  "viole": "viole",
+  "violoncelli": "violoncelli",
+  "contrabbassi": "contrabbasso",
+  "flauti": "flauto",
+  "corni": "corno"
+ },
+ "strumenti": {
+  "violini": [
+   {
+    "midi": 55.0,
+    "file": "violini_G2.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 59.0,
+    "file": "violini_B2.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 61.99,
+    "file": "violini_D3.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 66.0,
+    "file": "violini_Fd3.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 69.0,
+    "file": "violini_A3.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 72.0,
+    "file": "violini_C4.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 76.0,
+    "file": "violini_E4.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 78.99,
+    "file": "violini_G4.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   }
+  ],
+  "viole": [
+   {
+    "midi": 58.99,
+    "file": "viole_B2.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 61.99,
+    "file": "viole_D3.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 65.0,
+    "file": "viole_F3.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   }
+  ],
+  "violoncelli": [
+   {
+    "midi": 42.99,
+    "file": "violoncelli_G1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 47.0,
+    "file": "violoncelli_B1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 50.01,
+    "file": "violoncelli_D2.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 53.0,
+    "file": "violoncelli_F2.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   }
+  ],
+  "contrabbasso": [
+   {
+    "midi": 31.0,
+    "file": "contrabbasso_G0.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 36.01,
+    "file": "contrabbasso_C1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 37.99,
+    "file": "contrabbasso_D1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 41.99,
+    "file": "contrabbasso_Fd1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   }
+  ],
+  "flauto": [
+   {
+    "midi": 72.02,
+    "file": "flauto_C4.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 76.01,
+    "file": "flauto_E4.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 81.01,
+    "file": "flauto_A4.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 83.97,
+    "file": "flauto_C5.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 88.01,
+    "file": "flauto_E5.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   }
+  ],
+  "corno": [
+   {
+    "midi": 43.04,
+    "file": "corno_G1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 45.98,
+    "file": "corno_Ad1.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   },
+   {
+    "midi": 49.98,
+    "file": "corno_D2.ogg",
+    "inizioAnello": 2.2,
+    "fineAnello": 4.7,
+    "volume": 1.0
+   }
+  ]
+ }
+}

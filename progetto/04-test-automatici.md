@@ -13,6 +13,8 @@ Dopo, basta `npm test` (circa 1-2 minuti). Opzioni: `node prova-xr.cjs --solo dn
 Risultati: `strumenti/test-xr/risultati/` (screenshot `.png` + `rapporto.json`); la cartella non va su git.
 Prima, e in aggiunta: `python strumenti/verifica-lezione.py` (controlla i file `lezione.json` e i cataloghi, senza browser).
 
+Suono dell'orchestra: `node prova-suono.cjs` calcola l'audio senza altoparlanti e controlla note, intonazione, forte/piano, corone, memoria e riserva sintetizzata.
+
 ## Cosa controlla in automatico
 - `index.html` e `sviluppo.html`: partono, nessun errore in console, nessun file mancante (404), `immersive-vr` supportato, menu 3D disegnato.
 - Entrata in VR con il pulsante "Entra in VR" e uscita.

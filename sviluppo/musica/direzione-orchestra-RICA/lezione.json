@@ -11,5 +11,5 @@
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Prototipo ispirato a Maestro VR (Steam). Il brano (tema dell'Inno alla gioia, Beethoven 1824, dominio pubblico) e l'arrangiamento semplificato sono scritti da Claude: da far controllare a un insegnante di musica. Suoni sintetizzati in codice, musicisti stilizzati. Soglie del gesto (tempo, dinamica) da tarare con il Pico 4."
+  "note": "Prototipo ispirato a Maestro VR (Steam). Il brano (tema dell'Inno alla gioia, Beethoven 1824, dominio pubblico) e l'arrangiamento semplificato sono scritti da Claude: da far controllare a un insegnante di musica. Suoni di strumenti veri dalla libreria VSCO 2 Community Edition (CC0), con il suono generato in codice come riserva; musicisti stilizzati. Soglie del gesto (tempo, dinamica) da tarare con il Pico 4."
 }

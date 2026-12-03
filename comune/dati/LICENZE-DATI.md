@@ -34,3 +34,9 @@
 ## Proprietà dell'acqua (scienze-vr/dati/acqua.json)
 - Testi, temperature di ebollizione (H₂O +100 °C, H₂S −60 °C) e angolo di 104,5°: dalla "Bozza Lezione Proprietà Acqua" di Riccardo (documento proprio, uso scolastico).
 - Elettronegatività di H, O, S e gruppo 16: da `scienze-vr/dati/tavola.json` (vedi sopra).
+
+## Campioni dell'orchestra (sviluppo/musica/direzione-orchestra-RICA/campioni)
+- VSCO 2 Community Edition (Versilian Studios; registrazioni di Sam Gossner e Simon Dalzell), https://github.com/sgossner/VSCO-2-CE, commit `4403009`.
+- Licenza CC0 1.0 (dominio pubblico): uso e ridistribuzione liberi; l'attribuzione non e' obbligatoria, la teniamo per correttezza.
+- Usati 27 file: violini, viole, violoncelli (sezioni), contrabbasso solo, flauto, corno; un solo livello di dinamica.
+- Modificati con `strumenti/prepara-campioni-orchestra.py`: mono, 4,8 s, attacco reso piu' pronto, anello per le note lunghe, volume pareggiato, OGG Vorbis (1,1 MB in tutto).

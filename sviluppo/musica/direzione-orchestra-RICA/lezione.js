@@ -5,7 +5,8 @@
 // File della lezione:
 //   gesto.js           dal movimento della bacchetta ai battiti, al tempo e alla dinamica
 //   esecuzione.js      la posizione nel brano, l'orchestra che segue, le corone e il punteggio
-//   sintetizzatore.js  i suoni dell'orchestra (Web Audio, nessun file audio)
+//   campionatore.js    i suoni dell'orchestra: campioni veri (cartella campioni/), espressione per famiglia
+//   sintetizzatore.js  suoni generati in codice (riserva se i campioni non si caricano) e applauso
 //   orchestra.js       musicisti, palcoscenico e pubblico in 3D
 //   brano.json         le note (arrangiamento dell'Inno alla gioia), la dinamica richiesta, le corone
 //   testi.json         tutti i testi
@@ -22,7 +23,7 @@ export default {
     const [brano, testi] = await Promise.all([ctx.leggiJson('brano.json'), ctx.leggiJson('testi.json')]);
     const { RiconoscitoreGesto } = await ctx.importa('./gesto.js');
     const { Esecuzione } = await ctx.importa('./esecuzione.js');
-    const { Sintetizzatore } = await ctx.importa('./sintetizzatore.js');
+    const { Orchestrale } = await ctx.importa('./campionatore.js');
     const { Orchestra } = await ctx.importa('./orchestra.js');
 
     S = { ctx, THREE, brano, testi, fase: 'pronto', messaggio: '', aiuto: false, gesti: [new RiconoscitoreGesto(), new RiconoscitoreGesto()],
@@ -33,7 +34,7 @@ export default {
     ctx.mostraLaboratorio(false);
     scena.background = new THREE.Color(0x0b0d16);
     S.orch = new Orchestra(gruppo, brano.sezioni);
-    S.sint = new Sintetizzatore(audio, brano.sezioni);
+    S.sint = new Orchestrale(audio, brano.sezioni, { base: new URL('campioni/', import.meta.url).href, versione: new URL(import.meta.url).searchParams.get('v') || '' });
     S.esec = new Esecuzione(brano, {
       suona: (sez, nota, ritardo, durata, opz) => { S.sint.suona(sez, nota, ritardo, durata, opz); S.orch.nota(sez, durata); },
       rilascia: () => S.sint.rilascia(),
@@ -153,7 +154,7 @@ export default {
     if (!S) return null;
     const e = S.esec;
     return { fase: S.fase, stato: e.stato, pos: e.pos, bpm: e.bpm, bpmObiettivo: e.bpmObiettivo, punti: e.punti, stelle: e.stelle, sintonia: e.sintonia,
-      giudizio: e.giudizio, dinamica: S.dinSmussata, chiusura: e.chiusura, musicisti: S.orch.nMusicisti, notePronte: !!S.sint.ac, vive: S.sint.vive.size };
+      giudizio: e.giudizio, dinamica: S.dinSmussata, chiusura: e.chiusura, musicisti: S.orch.nMusicisti, notePronte: !!S.sint.ac, vive: S.sint.vive.size, ...S.sint.diagnosi() };
   },
 };
 
