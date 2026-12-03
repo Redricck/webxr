@@ -1,0 +1,7 @@
+{
+  "name": "webxr-test-xr",
+  "private": true,
+  "description": "Test automatici WebXR (Chromium senza finestra + emulatore IWER). Vedi progetto/04-test-automatici.md",
+  "scripts": { "test": "node prova-xr.cjs" },
+  "devDependencies": { "iwer": "2.9.2", "playwright": "^1.50.0" }
+}

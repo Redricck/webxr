@@ -90,3 +90,18 @@ Pagina: `.../sviluppo.html` (area sviluppo; `.../lezioni.html` e' vuota finche' 
 ## Nuovo menu (v2.4)
 Pagina: `.../sviluppo.html` (oppure `.../index.html` = pagina principale per gli studenti, per ora senza lezioni approvate).
 Da guardare: 1) la pagina di partenza mostra le materie (Scienze, Fisica); 2) premendo una materia compaiono le esperienze con la scritta "titolo - codice", senza stelle; 3) sotto, i pulsanti Indietro / Impostazioni / Avanti funzionano col grilletto (Indietro dalla prima pagina torna alle materie); 4) la rotellina e' piena, senza buco; 5) le Impostazioni si aprono dal pulsante nel menu e anche dalla rotellina nelle lezioni.
+
+## Dirigi l'orchestra (piattaforma v2.7, `.../sviluppo.html`, materia Musica)
+1. Menu > **Musica** > **Dirigi l'orchestra - RICA**. Prima di premere Inizia puoi provare la bacchetta: a ogni colpo compare un cerchio bianco.
+2. Premi **Inizia** e dai **due colpi** dall'alto verso il basso: il secondo e' l'attacco e dice il tempo. Poi batti il tempo con colpi regolari (anche 60-130 al minuto).
+3. Colpi piccoli = piano, colpi larghi = forte. Il rombo giallo del cruscotto e' la dinamica che chiede lo spartito.
+4. Smetti di battere: l'orchestra rallenta e ti aspetta. Alle **corone** (dopo meta' brano e alla fine) il suono resta teso finche' non dai un colpo secco.
+5. A fine brano: stelle, punti e applauso. **Ricomincia** per riprovare.
+
+Da guardare e riferirmi:
+- Il tempo viene riconosciuto bene? Colpi mancati o battiti in piu'? (soglie in `gesto.js`: discesa 0,2 m/s, ampiezza minima 6 cm; dinamica da 7 cm = pp a 38 cm = ff)
+- La bacchetta (30 cm davanti al controller) e il cerchio del battito sono nel punto giusto? Il cruscotto e' leggibile e non copre il gesto? Si sposta con la presa laterale.
+- Il suono parte puntuale (ritardo tra colpo e nota)? Scatti, quando suonano tutti? (riverbero: `sintetizzatore.js`; se pesa, si toglie)
+- Il suono e' gradevole? Gli strumenti si distinguono? (timbri semplici sintetizzati)
+- L'orchestra e i musicisti si vedono bene dal podio? Il pubblico ai lati si nota?
+- Hand tracking: non previsto (come sul resto della piattaforma, il Pico Browser non lo passa).

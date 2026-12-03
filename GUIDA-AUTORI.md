@@ -61,6 +61,8 @@ Cosa offre `ctx`:
 | `ctx.guida('<b>Titolo.</b> testo')` | aiuto in alto sul computer |
 | `ctx.vista(punto, distanza)` | dove guarda la camera con il mouse |
 | `ctx.vibra(oggetto, intensità, ms)` | vibrazione del controller |
+| `ctx.mostraLaboratorio(false)` | nasconde la stanza di laboratorio per usare un ambiente tuo (torna da sola a fine lezione) |
+| `ctx.controllerXR()`, `ctx.inVR()` | i due controller del visore (posizione e direzione, per gesti liberi come dirigere con la bacchetta) e se la sessione VR è in corso |
 
 ## Regole da rispettare
 - **Italiano**, codice commentato: lo leggeranno altri docenti.

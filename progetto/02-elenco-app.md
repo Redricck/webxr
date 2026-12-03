@@ -15,3 +15,5 @@ Stato: prima versione dei tre moduli pronta e provata su desktop (2026-11-24). D
 
 ## Piattaforma a lezioni (dal 2026-12-01)
 Le app diventano **lezioni** dentro una piattaforma unica (`index.html`, pagina principale), organizzate per materia e firmate con il codice dell'autore (es. RICA). Le lezioni non approvate stanno nell'area sviluppo (`sviluppo.html`). Prima lezione migrata: DNA. Da migrare: molecole, tavola periodica, acqua (docente ELRU). Nuova materia: fisica, con una demo del moto del proiettile. Dettagli in `piano/piano-moduli-e-fisica.md` e `CLAUDE.md`.
+
+Nuova materia **musica** (2026-12-03): "Dirigi l'orchestra" (`sviluppo/musica/direzione-orchestra-RICA/`), ispirata a Maestro VR; Inno alla gioia, bacchetta = controller.

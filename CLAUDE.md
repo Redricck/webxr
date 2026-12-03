@@ -12,6 +12,7 @@ Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser)
 - Per gli autori: `GUIDA-AUTORI.md`, `modello-lezione/`, `strumenti/verifica-lezione.py` (controlla `lezione.json`, codici autore, catalogo, stato; da eseguire prima di consegnare).
 - Stile grafico: per ora resta quello originale (stanza di laboratorio, pulsanti blu, `comune/laboratorio.js`). Decisione di Riccardo (2026-12-01): `comune/stile.js` e `GUIDA-STILE.md` restano nel progetto ma NON sono applicati; si useranno solo se lo chiede lui.
 - Fisica: `fisica.js` (motore) e demo del proiettile in `sviluppo/fisica/`: da fare.
+- Musica (2026-12-03): `sviluppo/musica/direzione-orchestra-RICA/` = "Dirigi l'orchestra", ispirata a Maestro VR (Steam). Il controller e' la bacchetta: `gesto.js` ricava battiti (punto piu' basso del colpo), tempo (intervallo) e dinamica (ampiezza) dal moto verticale; `esecuzione.js` fa seguire l'orchestra (due colpi = attacco, se si smette di battere l'orchestra rallenta e aspetta, corone con colpo di stacco, punteggio su regolarita' e dinamica); `sintetizzatore.js` = suoni in Web Audio (archi, flauto, corno, basso, applauso); `orchestra.js` = 18 musicisti low poly + teatro + pubblico (pochi draw call); `brano.json` = Inno alla gioia (Beethoven, dominio pubblico) in arrangiamento semplificato scritto da Claude, generato con uno script, da far controllare. Computer: mouse su/giu' o barra spaziatrice. Aggiunti a `ctx` (piattaforma v2.7): `mostraLaboratorio`, `controllerXR`, `inVR`. Mai provato sul Pico 4: soglie del gesto (`gesto.js`, in metri) e prestazioni da tarare.
 
 ## Struttura
 - `progetto/`: istruzioni (leggi `00-LEGGIMI`, `01-regole-comuni`, `02-elenco-app`, `03-prossimo-passo`).
@@ -30,6 +31,7 @@ Progetto unico per le app didattiche XR (realtà virtuale/aumentata nel browser)
 
 ## Pubblicazione e prova
 - Repository git, pubblicazione su GitHub Pages (HTTPS necessario per WebXR). Vedi `PUBBLICAZIONE.md`.
+- Test automatici senza visore (Chromium + emulatore IWER): `strumenti/test-xr/`, istruzioni in `progetto/04-test-automatici.md`. Lanciarli prima di consegnare; non sostituiscono la prova sul Pico 4.
 - Il Pico 4 lo prova Riccardo. Claude non può provarlo: quando serve una verifica sul visore, dire in modo breve cosa guardare.
 
 ## Modo di lavorare

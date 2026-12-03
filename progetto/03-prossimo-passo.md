@@ -5,3 +5,5 @@ Fatto (2026-12-01): rotellina corretta (scienze-vr v1.16); piattaforma `comune/p
 Ora tocca a Riccardo: provare `sviluppo.html` sul Pico 4 (vedi `PROVA-SUL-PICO4.md`, sezione "Piattaforma lezioni") e confermare che le quattro lezioni funzionano come in `scienze-vr/`.
 
 Dopo il riscontro: `comune/fisica.js` e la demo del moto del proiettile in `sviluppo/fisica/`; poi eliminare `scienze-vr/` e spostare in `lezioni/` le lezioni approvate (con il docente richiedente).
+
+Novita' (2026-12-03): prototipo `sviluppo/musica/direzione-orchestra-RICA/` (direzione d'orchestra, piattaforma v2.7). Prova sul Pico 4: vedi `PROVA-SUL-PICO4.md`, sezione "Dirigi l'orchestra". Idee per dopo (se piace): piu' brani (altri temi di dominio pubblico), entrate da dare a singole sezioni con la mano sinistra, difficolta' (tempo che cambia), modelli piu' curati da Blender.

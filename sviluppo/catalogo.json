@@ -8,12 +8,17 @@
     {
       "id": "fisica",
       "nome": "Fisica"
+    },
+    {
+      "id": "musica",
+      "nome": "Musica"
     }
   ],
   "lezioni": [
     "scienze/molecole-RICA",
     "scienze/tavola-periodica-RICA",
     "scienze/dna-RICA",
-    "scienze/acqua-ELRU"
+    "scienze/acqua-ELRU",
+    "musica/direzione-orchestra-RICA"
   ]
 }

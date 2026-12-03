@@ -66,7 +66,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   scena.add(new THREE.HemisphereLight(0xeaf2ff, 0x3a3f58, 1.25));
   const luce = new THREE.DirectionalLight(0xfff2de, 1.7); luce.position.set(1.5, 3, 2); scena.add(luce);
   const luceFredda = new THREE.DirectionalLight(0x8fb8ff, 0.5); luceFredda.position.set(-2, 1.5, -1); scena.add(luceFredda);
-  scena.add(creaLaboratorio());   // sfondo comune: stanza di laboratorio
+  const laboratorio = creaLaboratorio();   // sfondo comune: stanza di laboratorio (una lezione puo' nasconderlo con ctx.mostraLaboratorio(false))
+  scena.add(laboratorio);
 
   const guida = (html) => { const g = document.getElementById('guida'); if (g) g.innerHTML = html; };   // testo di aiuto per il desktop
   let vistaDesktop = null;
@@ -312,6 +313,12 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
       registraStelle: (n) => { salvaProgresso(idLezione(l), n); aggiornaMenu(); },
       vibra: (o, intensita, ms) => controller.vibraOggetto(o, intensita, ms),
       ricentra: () => controller.richiediRicentra(),
+      /** Mostra/nasconde la stanza di laboratorio (una lezione con un suo ambiente, es. un teatro, la nasconde; a fine lezione torna visibile). */
+      mostraLaboratorio: (si) => { laboratorio.visible = !!si; },
+      /** I due controller del visore (oggetti della scena: posizione e direzione servono per gesti liberi, es. dirigere con la bacchetta). */
+      controllerXR: () => controller.controller,
+      /** True se la sessione VR e' in corso. */
+      inVR: () => renderer.xr.isPresenting,
       /**
        * Cosa la lezione rende interattivo (la lezione assegna questo oggetto in avvia). Tutti i campi sono facoltativi:
        *   afferrabili(): array di oggetti piccoli da prendere;  alAfferra(o), alRilascio(o)
@@ -351,6 +358,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     lezioneAttiva = null;
     try { lez.modulo?.chiudi?.(); } catch (e) { console.warn('chiudi:', e); }
     scena.remove(lez.gruppo);
+    laboratorio.visible = true;   // la stanza torna per le altre lezioni e per il menu
     controller?.rilasciaTutto();
   }
 
