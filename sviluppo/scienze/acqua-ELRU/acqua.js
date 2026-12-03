@@ -45,17 +45,14 @@ const gradi = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' °C';
 const TINTA_OK = 'rgba(22,86,50,0.94)', TINTA_NO = 'rgba(100,32,32,0.94)';   // sfondo del pannello nel feedback della Sfida
 const VERDE = '#6fe38a', ROSSO = '#ff9c7a', GIALLO = '#ffd166';
 
-/**
- * "Prima indovina, poi guarda": domande di previsione (testi scritti da Claude, da far controllare).
- * giusta = indice della risposta corretta; dopo = spiegazione mostrata quando si vede l'esperimento.
- */
-const PREVISIONI = {
-  scalda: { domanda: 'Scaldi piano tutte e due da −70 °C. Quale diventa gas per prima?', opzioni: ['H₂S', 'H₂O', 'Insieme'], giusta: 0 },
-  spegni: { domanda: 'Se l\'acqua non avesse i legami a idrogeno, a 20 °C sarebbe...', opzioni: ['Ancora liquida', 'Un gas, come H₂S'], giusta: 1 },
-  goccia: { domanda: 'Se spegni i legami a idrogeno, cosa fa la goccia?', opzioni: ['Resta unita', 'Si sfalda'], giusta: 1 },
-  sapone: { domanda: 'Aggiungi una goccia di sapone nella vaschetta. Cosa succede alla graffetta che galleggia?', opzioni: ['Niente', 'Affonda', 'Sale più su'], giusta: 1 },
-  moneta: { domanda: 'Gocce su una moneta: cosa succede quando l\'acqua arriva al bordo?', opzioni: ['Trabocca subito', 'Cupola più alta del bordo', 'Scende sotto il bordo'], giusta: 1 },
-  tubi: { domanda: 'Tre tubi di vetro nell\'acqua: in quale l\'acqua salirà più in alto?', opzioni: ['Largo', 'Medio', 'Sottile'], giusta: 2 },
+/** Frase finale di ogni esperimento: cosa si puo' fare a banco libero. */
+const FINE = {
+  paradosso: 'scalda, raffredda e spegni i legami a idrogeno quante volte vuoi.',
+  coesione: 'prendi e lascia le molecole, prova la leva dei legami.',
+  adesione: 'sposta le molecole vicino e lontano dal vetro, riprendi la provetta.',
+  tensione: 'riprova con la graffetta e il sapone. Per ricominciare versa acqua pulita con la brocca.',
+  moneta: 'riprova a contare le gocce. Per ricominciare asciuga la moneta con la spugna.',
+  capillarita: 'immergi tubicino, carta e zolletta quante volte vuoi.',
 };
 
 export class ModuloAcqua {
@@ -67,6 +64,7 @@ export class ModuloAcqua {
     this.suoni = null;            // oggetto Audio, assegnato dall'app
     this.vibra = null;            // (oggetto, intensita', ms): vibrazione del controller che tiene l'oggetto (assegnata dall'app)
     this.alFineSfida = null;      // (punti, max) a fine sfida
+    this.alGuida = null;          // (testo del passo, numero passo, totale): la lezione lo mostra anche nella riga di aiuto del desktop
     this.radice = new THREE.Group(); scena.add(this.radice);   // oggetti fissi della vista corrente
     this.molecole = [];           // { g, casa, fase, libera, tenuta, mobile, legami, gas, sost }
     this.oggetti = [];            // altri oggetti afferrabili (graffetta, tubicino, contagocce, ...)
@@ -74,9 +72,6 @@ export class ModuloAcqua {
     this.evidenziate = [];        // tensione: molecole di cui si mostrano le forze
     this.gocce = [];              // gocce che cadono (moneta, sapone)
     this.premibiliVista = [];     // pulsanti creati dalla vista corrente
-    this.previsti = new Set();    // previsioni gia' fatte in questa visita della vista
-    this.statPrev = { giuste: 0, tot: 0 };   // previsioni giuste in tutto il modulo
-    this.prev = null;             // previsione in attesa di risposta
     this._tPrec = null;
 
     // Materiali e geometrie condivisi
@@ -120,16 +115,6 @@ export class ModuloAcqua {
     this.pannello.mesh.rotation.x = 0.28;   // inclinato verso chi guarda dal basso: si legge senza alzare troppo la testa
     scena.add(this.pannello.mesh);
     this.premibiliFissi = [];
-    this.btnAvanti = new Pulsante3D('Perché? ▸', 0.26, 0.09, () => this._paginaParadosso(this.paginaTesto ? this.pagina + 1 : this.pagina));
-    this.btnAvanti.mesh.position.set(0.72, 1.62, -0.97); scena.add(this.btnAvanti.mesh); this.premibiliFissi.push(this.btnAvanti.mesh);
-    // Tre pulsanti per le previsioni, davanti alla parte bassa del pannello
-    this.gruppoPrev = new THREE.Group(); scena.add(this.gruppoPrev); this.gruppoPrev.visible = false;
-    this.bottoniPrev = [0, 1, 2].map((i) => {
-      const p = new Pulsante3D('', 0.34, 0.1, () => this._rispondiPrev(i));
-      p.mesh.position.set(-0.36 + i * 0.36, 1.6, -0.97); p.mesh.userData.nessunSuono = true;
-      this.gruppoPrev.add(p.mesh); this.premibiliFissi.push(p.mesh);
-      return p;
-    });
     // Quattro pulsanti di risposta per la sfida (le scritte cambiano con la domanda)
     this.gruppoRisposte = new THREE.Group(); scena.add(this.gruppoRisposte);
     this.risposte = [0, 1, 2, 3].map((i) => {
@@ -169,7 +154,7 @@ export class ModuloAcqua {
   async caricaModelli() {
     this.modelli = {};
     const caricatore = new GLTFLoader();
-    await Promise.all(['insetto', 'contagocce', 'flacone'].map(async (nome) => {
+    await Promise.all(['insetto', 'contagocce', 'flacone', 'manopola', 'brocca', 'spugna', 'graffetta', 'moneta', 'zolletta'].map(async (nome) => {
       try { this.modelli[nome] = (await caricatore.loadAsync(new URL(`modelli/${nome}.glb`, import.meta.url).href)).scene; }
       catch (e) { console.warn('Modello 3D non caricato (uso il disegno semplice):', nome, e?.message || e); }
     }));
@@ -196,7 +181,7 @@ export class ModuloAcqua {
     this.attivo = si;
     for (const o of [this.pannello.mesh, this.linee, this.radice]) o.visible = si;
     if (!si) this.gruppoPallini.visible = false;
-    this.btnAvanti.mesh.visible = false; this.gruppoRisposte.visible = false; this.gruppoPrev.visible = false;
+    this.gruppoRisposte.visible = false;
     if (!si) { this._pulisci(); this.vista = null; this.sfida = null; }
   }
 
@@ -212,23 +197,22 @@ export class ModuloAcqua {
     this.molecole = []; this.oggetti = []; this.siti = []; this.evidenziate = []; this.gocce = []; this.premibiliVista = [];
     this._nascondiFrecce();
     this.graffetta = null; this.tuboMobile = null; this.insetto = null; this.vasca = null;
-    this.par = null; this.mon = null; this.tubiFissi = []; this.assorbenti = []; this.sapone = false; this.btnSapone = null;
-    this.legamiH = true; this.btnLegami = null; this.tubiVia = false; this.etTubi = null; this.onda = null; this.contagocce = null;
-    this.prev = null; this.gruppoPrev.visible = false;
+    this.par = null; this.mon = null; this.tubiFissi = []; this.assorbenti = []; this.sapone = false;
+    this.legamiH = true; this.tubiVia = false; this.etTubi = null; this.onda = null; this.contagocce = null;
+    this.leva = null; this.provetta = null; this.flacone = null; this.brocca = null; this.spugna = null; this._saponeInCorso = false; this._tubiDopo = 0; this.passoIdx = 0; this.getto?.parent?.remove(this.getto); this.getto = null;
     this.lineeGeo.setDrawRange(0, 0);
-    this.btnAvanti.mesh.visible = false; this.sfida = null; this._pallini();
+    this.sfida = null; this._pallini();
   }
 
   /** Apre una vista: 'paradosso', 'coesione', 'adesione', 'tensione', 'moneta', 'capillarita'. */
   avvia(vista) {
     this._pulisci();
     this.sfida = null; this.gruppoRisposte.visible = false; this.radice.visible = true; this.linee.visible = true;
-    this.vista = vista; this.previsti.clear();
+    this.vista = vista; this.passoIdx = 0;
     ({ paradosso: () => this._creaParadosso(), coesione: () => this._creaCoesione(), adesione: () => this._creaAdesione(),
        tensione: () => this._creaTensione(), moneta: () => this._creaMoneta(), capillarita: () => this._creaCapillarita() })[vista]();
-    if (vista === 'paradosso') this._paginaParadosso(0);
-    else if (vista === 'capillarita') this._prevedi('tubi', () => { this.tubiVia = true; });   // si indovina prima di vedere i tubi riempirsi
-    else this._pannello();
+    if (vista === 'capillarita') this._tubiDopo = performance.now() + 1500;   // i tre tubi si riempiono da soli poco dopo l'apertura
+    this._pannello();
   }
 
   // ---------- Pannello ----------
@@ -238,112 +222,104 @@ export class ModuloAcqua {
     this.pannello.imposta(righe.map((r) => ({ ...r, dimensione: Math.max(r.dimensione || 44, 36) })), sfondo);
   }
 
-  /** Paradosso: tre pagine con il testo della lezione; il pulsante "Perché?" va avanti. */
-  _paginaParadosso(n) {
-    if (this.prev) return;
-    const d = this.dati, en = (s) => virg(this.en[s].elettronegativita);
-    this.pagina = ((n % 3) + 3) % 3; this.paginaTesto = true;
-    const righe = [{ testo: `${d.titolo}: ${d.sottotitolo.toLowerCase()}`, dimensione: 50, grassetto: true, colore: GIALLO }];
-    if (this.pagina === 0) {
-      righe.push({ testo: d.paradosso[0], dimensione: 36 });
-      righe.push({ testo: `Ossigeno e zolfo sono nel gruppo ${this.en.O.gruppo}. Usa la manopola rossa (o ◀ ▶) per scaldare le due sostanze.`, dimensione: 32, colore: '#9ecbff' });
-    } else if (this.pagina === 1) {
-      righe.push({ testo: d.paradosso[1], dimensione: 36 });
-      righe.push({ testo: `Elettronegatività (tavola periodica): O ${en('O')} · S ${en('S')} · H ${en('H')}. Le linee tratteggiate tra le molecole d'acqua sono i legami a idrogeno.`, dimensione: 32, colore: '#9ecbff' });
-    } else {
-      righe.push({ testo: d.paradosso[2], dimensione: 40, grassetto: true, colore: VERDE });
-      righe.push({ testo: d.obiettivo, dimensione: 36 });
-      righe.push({ testo: 'Scegli una proprietà con i pulsanti in basso, oppure prova la Sfida.', dimensione: 32, colore: '#9ecbff' });
-    }
-    this._scrivi(righe);
-    this.btnAvanti.imposta('normale', ['Perché? ▸', 'Avanti ▸', 'Dall\'inizio ↺'][this.pagina]);
-    this.btnAvanti.mesh.visible = true;
+  // ---------- Guida passo-passo ----------
+
+  /**
+   * Passi dell'esperimento corrente. k = evento che lo completa (vedi _evento), fai = cosa fare, perche = spiegazione mostrata dopo averlo fatto.
+   * Testi scritti da Claude a partire dalla bozza di lezione: da far controllare alla docente.
+   */
+  _passi(vista) {
+    const d = this.dati;
+    return ({
+      paradosso: [
+        { k: 'h2s', fai: 'Afferra la manopola rossa e spostala verso destra: scalda le due sostanze fino a −60 °C.', perche: `A ${gradi(d.ebollizione.H2S)} H₂S bolle e diventa gas: è ciò che il chimico extraterrestre prevedeva anche per l'acqua.` },
+        { k: 'h2o', fai: `Continua a scaldare: l'acqua resta unita! Porta la manopola fino a ${gradi(d.ebollizione.H2O)}.`, perche: d.paradosso[1] },
+        { k: 'legami_no', fai: 'Afferra la leva «Legami H» e portala su NO: guarda cosa fa l\'acqua.', perche: 'Senza legami a idrogeno l\'acqua si comporta come H₂S: sono loro a tenerla liquida.' },
+        { k: 'legami_si', fai: 'Riporta la leva su SÌ e raffredda con la manopola: l\'acqua torna unita.', perche: 'I legami a idrogeno tornano e le molecole si tengono di nuovo per mano.' },
+      ],
+      coesione: [
+        { k: 'tira', fai: 'Afferra una molecola della goccia e tirala piano, senza lasciarla.', perche: 'I legami a idrogeno si allungano (diventano arancioni) e la trattengono: senti la vibrazione.' },
+        { k: 'ritorna', fai: 'Lasciala vicino alle altre molecole.', perche: 'I legami la riportano al suo posto: è la coesione.' },
+        { k: 'rompi', fai: 'Afferrala di nuovo e lasciala lontano dalla goccia.', perche: 'Troppo lontana: i legami si sono rotti. Riavvicinala per ricomporre la goccia.' },
+        { k: 'legami_no', fai: 'Afferra la leva «Legami H» e portala su NO.', perche: 'Senza legami a idrogeno nulla tiene unite le molecole: la goccia si sfalda!' },
+      ],
+      adesione: [
+        { k: 'adesione', fai: 'Afferra una molecola e avvicinala al vetro, vicino ai puntini rossi.', perche: 'Compare un legame azzurro: è l\'adesione, attrazione tra acqua e vetro.' },
+        { k: 'coesione', fai: 'Ora portala tra le altre molecole d\'acqua.', perche: 'Qui i legami sono tra molecole uguali: è la coesione. Vicino al vetro vince l\'adesione, per questo il bordo sale.' },
+        { k: 'provetta', fai: 'Afferra la provetta a destra e guardala da vicino.', perche: 'Il menisco è concavo: l\'acqua si aggrappa alle pareti e sale lungo i bordi.' },
+      ],
+      tensione: [
+        { k: 'interna', fai: 'Afferra una molecola dall\'interno del blocco d\'acqua e guarda le frecce.', perche: 'Dentro il liquido le forze delle vicine si bilanciano: risultante ≈ 0.' },
+        { k: 'superficie', fai: 'Portala in superficie, sotto la scritta ARIA.', perche: 'In superficie nessuna molecola tira da sopra: la risultante (freccia gialla) punta verso l\'interno.' },
+        { k: 'galleggia', fai: 'Afferra la graffetta e appoggiala piano sull\'acqua della vaschetta.', perche: 'Galleggia! L\'acciaio è più denso dell\'acqua, ma la «pelle» della superficie la sostiene.' },
+        { k: 'sapone', fai: 'Afferra il flacone di sapone e tienilo sopra la vaschetta.', perche: 'Il sapone è un tensioattivo: abbassa la tensione superficiale e la «pelle» non regge più graffetta e insetto.' },
+      ],
+      moneta: [
+        { k: 'prendi', fai: 'Afferra il contagocce.', perche: 'Le gocce cadono da sole quando tieni la punta sopra la moneta.' },
+        { k: 'goccia', fai: 'Tieni la punta sopra la moneta e lascia cadere qualche goccia.', perche: 'Guarda di lato: la cupola d\'acqua supera il bordo della moneta ma non trabocca.' },
+        { k: 'trabocca', fai: 'Continua finché l\'acqua trabocca: conta le gocce!', perche: 'La «pelle» ha retto fino a un certo punto, poi si è rotta. La coesione tiene unite le gocce.' },
+        { k: 'asciuga', fai: 'Afferra la spugna e passala sopra la moneta per asciugarla, poi riprova.', perche: 'Moneta asciutta: puoi rifare la prova e confrontare il numero di gocce.' },
+      ],
+      capillarita: [
+        { k: 'tubi', fai: 'Osserva i tre tubi mentre l\'acqua sale. In quale arriva più in alto?', perche: 'Nel tubo più sottile l\'acqua sale di più: l\'adesione alle pareti tira su una colonna più leggera.' },
+        { k: 'tubo', fai: 'Afferra il tubicino e immergi la punta nella vaschetta.', perche: 'L\'acqua sale da sola: adesione alle pareti, coesione e tensione del menisco.' },
+        { k: 'carta', fai: 'Immergi un\'estremità della carta assorbente nella vaschetta.', perche: 'Tra le fibre ci sono canali sottilissimi, come tubicini: l\'acqua sale lungo la carta.' },
+        { k: 'zolletta', fai: 'Immergi la zolletta di zucchero nella vaschetta.', perche: 'L\'acqua sale negli spazi sottili tra i granelli. Nelle piante lo xilema funziona così.' },
+      ],
+    })[vista];
   }
 
-  /** Paradosso durante l'esperimento: temperatura e stato delle due sostanze. */
-  _pannelloParadosso(msg = null) {
-    const p = this.par; if (!p) return;
-    this.paginaTesto = false;
-    const ebAcqua = this._ebAcqua();
-    const stato = (gas) => (gas ? 'GAS' : 'molecole unite');
-    const righe = [
-      { testo: `Temperatura: ${gradi(p.T)}`, dimensione: 56, grassetto: true, colore: GIALLO },
-      { testo: `H₂S: ${stato(p.T >= this.dati.ebollizione.H2S)}  (bolle a ${gradi(this.dati.ebollizione.H2S)})`, dimensione: 38 },
-      { testo: `H₂O: ${stato(p.T >= ebAcqua)}  (${this.legamiH ? `bolle a ${gradi(ebAcqua)}` : 'senza legami a idrogeno: come H₂S'})`, dimensione: 38 },
-    ];
-    if (msg) righe.push({ testo: msg.testo, dimensione: 34, grassetto: true, colore: msg.colore });
-    righe.push({ testo: 'Manopola rossa o ◀ ▶: cambia la temperatura. "Legami H": accende/spegne i legami a idrogeno dell\'acqua. "Perché?": torna al testo.', dimensione: 28, colore: '#9ecbff' });
-    this._scrivi(righe);
-    this.btnAvanti.imposta('normale', 'Testo ▸'); this.btnAvanti.mesh.visible = true;
+  /** Frase iniziale dell'esperimento (prima del primo passo). */
+  _intro() {
+    return ({
+      paradosso: this.dati.paradosso[0],
+      coesione: 'Le molecole d\'acqua si «tengono per mano» con i legami a idrogeno (le linee tratteggiate).',
+      adesione: 'Il vetro ha cariche negative in superficie (i puntini rossi) e attira le molecole d\'acqua.',
+      tensione: 'In superficie le molecole d\'acqua hanno vicine solo sotto e di lato: è come una pelle invisibile.',
+      moneta: 'Quante gocce d\'acqua riesce a sostenere una moneta prima di traboccare?',
+      capillarita: 'Tre tubi di vetro di diametro diverso sono immersi nell\'acqua: guarda dove sale di più.',
+    })[this.vista];
   }
 
-  /** Scheda della vista corrente: origine molecolare, esempi, ruolo biologico + istruzione o messaggio. */
+  /** Segnala che l'utente ha fatto qualcosa: se e' il passo atteso si passa al successivo. Restituisce true se il passo e' avanzato. */
+  _evento(k) {
+    if (this.sfida || !this.vista) return false;
+    const passi = this._passi(this.vista), s = passi?.[this.passoIdx];
+    if (!s || s.k !== k) return false;
+    this.passoIdx++;
+    this.suoni?.suono(this.passoIdx >= passi.length ? 'successo' : 'tick');
+    this._pannello();
+    return true;
+  }
+
+  /** Disegna la guida: passo corrente, spiegazione del passo precedente, e a fine esperimento il riepilogo (il banco resta libero). */
   _pannello(messaggio = null) {
-    if (this.prev) return;               // c'e' una previsione in attesa: il pannello resta sulla domanda
-    if (this.vista === 'paradosso') { this._pannelloParadosso(messaggio); return; }
-    if (this.vista === 'moneta') { this._pannelloMoneta(messaggio); return; }
-    const p = this.dati.proprieta[this.vista];
-    const istruzioni = {
-      coesione: 'Prendi una molecola della goccia e tirala via: i legami a idrogeno si allungano, poi lasciala. Prova anche "Legami H: no".',
-      adesione: 'Le molecole vicino al vetro si aggrappano alla parete (legami azzurri) e salgono: menisco concavo. Prova a spostarne una.',
-      tensione: 'Frecce: forze verso le vicine; gialla: risultante. Sposta una molecola. Nella vaschetta appoggia piano la graffetta, poi prova il sapone.',
-      capillarita: 'Prendi il tubicino, la carta assorbente o la zolletta di zucchero e immergili nella vaschetta.',
-    };
-    const righe = [
-      { testo: p.titolo, dimensione: 50, grassetto: true, colore: GIALLO },
-      { testo: `Origine molecolare: ${p.origine}`, dimensione: 34 },
-      { testo: `Esempi: ${p.esempi.join('; ')}.`, dimensione: 33, colore: '#cfe2ff' },
-      { testo: `Ruolo biologico: ${p.ruolo}`, dimensione: 33, colore: '#b8f0c8' },
-      messaggio ? { testo: messaggio.testo, dimensione: 34, grassetto: true, colore: messaggio.colore } : { testo: istruzioni[this.vista], dimensione: 31, colore: '#9ecbff' },
-    ];
+    if (this.sfida || !this.vista) return;
+    const passi = this._passi(this.vista); if (!passi) return;
+    const d = this.dati, chiave = this.vista === 'moneta' ? 'tensione' : this.vista;
+    const titolo = this.vista === 'paradosso' ? 'L\'acqua: il paradosso' : this.vista === 'moneta' ? 'Cupola d\'acqua sulla moneta' : d.proprieta[this.vista].titolo;
+    const i = this.passoIdx, fin = i >= passi.length;
+    const righe = [{ testo: titolo, dimensione: 48, grassetto: true, colore: GIALLO }];
+    if (fin) {
+      righe.push({ testo: 'Esperimento completato!', dimensione: 44, grassetto: true, colore: VERDE });
+      if (this.vista === 'paradosso') righe.push({ testo: d.paradosso[2], dimensione: 38, colore: '#cfe2ff' });
+      else {
+        const pr = d.proprieta[chiave];
+        righe.push({ testo: `Origine: ${pr.origine}`, dimensione: 36, colore: '#cfe2ff' });
+        righe.push({ testo: `Ruolo biologico: ${pr.ruolo}`, dimensione: 36, colore: '#b8f0c8' });
+      }
+      righe.push({ testo: `Il banco è libero: ${FINE[this.vista]}`, dimensione: 38, grassetto: true, colore: GIALLO });
+    } else {
+      righe.push(i === 0 ? { testo: this._intro(), dimensione: 36, colore: '#cfe2ff' } : { testo: passi[i - 1].perche, dimensione: 36, colore: VERDE });
+      righe.push({ testo: `Passo ${i + 1} di ${passi.length}`, dimensione: 36, colore: '#9ecbff' });
+      righe.push({ testo: passi[i].fai, dimensione: 44, grassetto: true });
+    }
+    if (messaggio) righe.push({ testo: messaggio.testo, dimensione: 38, grassetto: true, colore: messaggio.colore });
     this._scrivi(righe);
-  }
-
-  _pannelloMoneta(msg = null) {
-    const m = this.mon; if (!m) return;
-    const righe = [
-      { testo: 'Cupola d\'acqua sulla moneta', dimensione: 52, grassetto: true, colore: GIALLO },
-      { testo: `Gocce: ${m.n}`, dimensione: 46, grassetto: true },
-      { testo: `Tensione superficiale: ${this.dati.proprieta.tensione.origine} La coesione tiene unite le gocce.`, dimensione: 32, colore: '#cfe2ff' },
-    ];
-    righe.push(msg ? { testo: msg.testo, dimensione: 34, grassetto: true, colore: msg.colore }
-      : { testo: 'Prendi il contagocce e tienilo sopra la moneta (oppure premi "Goccia"). Quante gocce ci stanno? Dipende dalla moneta e dalle gocce.', dimensione: 30, colore: '#9ecbff' });
-    this._scrivi(righe);
+    this.alGuida?.(fin ? 'Esperimento completato: il banco è libero.' : passi[i].fai, fin ? passi.length : i + 1, passi.length);
   }
 
   _messaggio(testo, colore = GIALLO) { if (this.vista && !this.sfida) this._pannello({ testo, colore }); }
-
-  // ---------- Prima indovina, poi guarda ----------
-
-  /**
-   * Se la previsione `chiave` non e' ancora stata fatta in questa vista, mostra la domanda e i pulsanti
-   * e restituisce false (l'esperimento parte dopo la risposta, chiamando `poi`). Altrimenti chiama `poi` e restituisce true.
-   */
-  _prevedi(chiave, poi) {
-    if (this.previsti.has(chiave)) { poi?.(); return true; }
-    if (this.prev) return false;
-    const P = PREVISIONI[chiave];
-    this.prev = { chiave, poi };
-    this._scrivi([
-      { testo: 'Prima indovina, poi guarda!', dimensione: 50, grassetto: true, colore: GIALLO },
-      { testo: P.domanda, dimensione: 42, grassetto: true },
-      { testo: this.statPrev.tot ? `Previsioni giuste finora: ${this.statPrev.giuste} su ${this.statPrev.tot}` : 'Scegli una risposta qui sotto.', dimensione: 30, colore: '#9ecbff' },
-    ]);
-    this.bottoniPrev.forEach((b, i) => { b.mesh.visible = i < P.opzioni.length; if (i < P.opzioni.length) b.imposta('normale', P.opzioni[i]); });
-    this.gruppoPrev.visible = true; this.btnAvanti.mesh.visible = false;
-    this.suoni?.suono('tick');
-    return false;
-  }
-
-  _rispondiPrev(i) {
-    const pr = this.prev; if (!pr) return;
-    const P = PREVISIONI[pr.chiave], giusta = i === P.giusta;
-    this.statPrev.tot++; if (giusta) this.statPrev.giuste++;
-    this.previsti.add(pr.chiave); this.prev = null; this.gruppoPrev.visible = false;
-    this.suoni?.suono(giusta ? 'successo' : 'click');
-    this._messaggio(giusta ? `Previsione giusta (${this.statPrev.giuste} su ${this.statPrev.tot})! Ora guarda...` : `Era "${P.opzioni[P.giusta]}". Guarda cosa succede...`, giusta ? VERDE : ROSSO);
-    pr.poi?.();
-  }
 
   // ---------- Pezzi di costruzione ----------
 
@@ -405,14 +381,6 @@ export class ModuloAcqua {
     return a;
   }
 
-  /** Pulsante che appartiene alla vista corrente (sparisce quando si cambia vista). */
-  _comando(testo, w, h, pos, azione, inclina = 0) {
-    const p = new Pulsante3D(testo, w, h, azione);
-    p.mesh.position.copy(pos); p.mesh.rotation.x = inclina;
-    this.radice.add(p.mesh); this.premibiliVista.push(p.mesh);
-    return p;
-  }
-
   _supporto(x, y, z, lx = 0.07, ly = 0.03, lz = 0.07) {
     const s = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), this.matLegno); s.position.set(x, y, z); this.radice.add(s); return s;
   }
@@ -448,25 +416,51 @@ export class ModuloAcqua {
     t.menisco.position.y = h;
   }
 
-  /** Pulsante "Legami H: si'/no" (paradosso e coesione). */
-  _pulsanteLegami(pos) {
-    this.btnLegami = this._comando('Legami H: sì', 0.3, 0.09, pos, () => {
-      const cambia = () => {
-        this.legamiH = !this.legamiH;
-        this.btnLegami.imposta(this.legamiH ? 'normale' : 'spento', this.legamiH ? 'Legami H: sì' : 'Legami H: no');
-        this.suoni?.suono(this.legamiH ? 'legame' : 'bolle');
-        if (this.vista === 'coesione') {
-          for (const m of this.molecole) { m.inGas = !this.legamiH; m.libera = false; }
-          this._messaggio(this.legamiH ? 'Legami a idrogeno accesi: le molecole tornano a "tenersi per mano" e la goccia si riforma.'
-            : 'Senza legami a idrogeno nulla tiene unite le molecole: la goccia si sfalda.', this.legamiH ? VERDE : ROSSO);
-        } else {
-          this._aggiornaTemperatura(true);
-          this._messaggio(this.legamiH ? 'Con i legami a idrogeno l\'acqua resta unita fino a +100 °C.'
-            : 'Senza legami a idrogeno l\'acqua farebbe come H₂S: è la previsione (sbagliata) del chimico extraterrestre.', this.legamiH ? VERDE : ROSSO);
-        }
-      };
-      this._prevedi(this.vista === 'coesione' ? 'goccia' : 'spegni', cambia);
-    });
+  /**
+   * Leva «Legami H» (paradosso e coesione): si afferra e si porta a sinistra (NO) o a destra (SÌ).
+   * I legami si spengono/accendono appena la leva supera la meta' del binario; al rilascio la leva scatta sulla posizione piu' vicina.
+   */
+  _creaLeva(pos) {
+    const L = 0.2, b = { xc: pos.x, yc: pos.y, zc: pos.z, L };
+    const binario = new THREE.Mesh(new THREE.BoxGeometry(L + 0.04, 0.012, 0.024), new THREE.MeshStandardMaterial({ color: 0x3a4766 }));
+    binario.position.set(b.xc, b.yc, b.zc); this.radice.add(binario);
+    for (const [dx, t, col] of [[-L / 2, 'NO', '#ff9c7a'], [L / 2, 'SÌ', '#6fe38a']]) {
+      const tacca = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.014, 0.026), new THREE.MeshBasicMaterial({ color: col })); tacca.position.set(b.xc + dx, b.yc, b.zc); this.radice.add(tacca);
+      this._scritta(t, new THREE.Vector3(b.xc + dx, b.yc - 0.04, b.zc), col, 0.1);
+    }
+    this._scritta('Legami H', new THREE.Vector3(b.xc, b.yc + 0.07, b.zc), '#ffffff', 0.17);
+    const g = new THREE.Group();
+    const m = this._modello('manopola');
+    if (m) {
+      m.traverse((o) => { if (o.isMesh && o.material?.name === 'manopola_rossa') { o.material = o.material.clone(); o.material.color.set(0x37d39a); } });
+      g.add(m);
+    } else { const sf = new THREE.Mesh(this.geoSfera, new THREE.MeshStandardMaterial({ color: 0x37d39a, roughness: 0.4 })); sf.scale.setScalar(0.022); g.add(sf); }
+    const presa = new THREE.Mesh(this.geoSfera, this.matPresa); presa.scale.setScalar(0.045); g.add(presa);
+    this.scena.add(g); this.oggetti.push(g);
+    this.leva = { g, b, tenuta: false };
+    this._posaLeva();
+  }
+
+  _posaLeva() {
+    const { g, b } = this.leva;
+    g.quaternion.identity(); g.position.set(b.xc + (this.legamiH ? b.L / 2 : -b.L / 2), b.yc + 0.02, b.zc);
+  }
+
+  /** Accende o spegne i legami a idrogeno (dalla leva). */
+  _impostaLegami(v) {
+    if (v === this.legamiH) return;
+    this.legamiH = v;
+    this.suoni?.suono(v ? 'legame' : 'bolle');
+    if (this.vista === 'coesione') {
+      for (const m of this.molecole) { m.inGas = !v; m.libera = false; }
+      this._messaggio(v ? 'Legami a idrogeno accesi: le molecole tornano a «tenersi per mano» e la goccia si riforma.'
+        : 'Senza legami a idrogeno nulla tiene unite le molecole: la goccia si sfalda.', v ? VERDE : ROSSO);
+    } else {
+      this._aggiornaTemperatura(true);
+      this._messaggio(v ? 'Con i legami a idrogeno l\'acqua resta unita fino a +100 °C.'
+        : 'Senza legami a idrogeno l\'acqua farebbe come H₂S: è la previsione (sbagliata) del chimico extraterrestre.', v ? VERDE : ROSSO);
+    }
+    this._evento(v ? 'legami_si' : 'legami_no');
   }
 
   // ---------- Viste ----------
@@ -512,16 +506,16 @@ export class ModuloAcqua {
     const sfumatura = new THREE.Mesh(new THREE.BoxGeometry(L, 0.004, 0.022), new THREE.MeshBasicMaterial({ color: 0xff7b4b, transparent: true, opacity: 0.5 }));
     sfumatura.position.set(xc, yc + 0.006, zc); this.radice.add(sfumatura);
     const pomello = new THREE.Group();
-    pomello.add(new THREE.Mesh(this.geoSfera, new THREE.MeshStandardMaterial({ color: 0xe8483a, roughness: 0.4 }))); pomello.children[0].scale.setScalar(0.022);
+    const mMan = this._modello('manopola');
+    if (mMan) pomello.add(mMan);
+    else { pomello.add(new THREE.Mesh(this.geoSfera, new THREE.MeshStandardMaterial({ color: 0xe8483a, roughness: 0.4 }))); pomello.children[0].scale.setScalar(0.022); }
     const presa = new THREE.Mesh(this.geoSfera, this.matPresa); presa.scale.setScalar(0.045); pomello.add(presa);
     this.scena.add(pomello); this.oggetti.push(pomello);
     Object.assign(this.par, { pomello, binario: { xc, yc, zc, L } });
     this.par.etT = this._scritta(gradi(T_INIZIO), new THREE.Vector3(xc, yc + 0.06, zc), GIALLO, 0.16);
     this._scritta(`${gradi(T_MIN)}`, new THREE.Vector3(xc - L / 2, yc - 0.035, zc), '#9fd8ff', 0.1);
     this._scritta(`${gradi(T_MAX)}`, new THREE.Vector3(xc + L / 2, yc - 0.035, zc), '#ff9c7a', 0.1);
-    this._comando('◀', 0.09, 0.08, new THREE.Vector3(xc - L / 2 - 0.08, yc, zc), () => this._cambiaT(-10));
-    this._comando('▶', 0.09, 0.08, new THREE.Vector3(xc + L / 2 + 0.08, yc, zc), () => this._cambiaT(+10));
-    this._pulsanteLegami(new THREE.Vector3(0, 1.22, -0.7));
+    this._creaLeva(new THREE.Vector3(0, 1.28, -0.7));
     this._aggiornaTemperatura(true);
     this._posaPomello();
   }
@@ -529,18 +523,11 @@ export class ModuloAcqua {
   /** Temperatura di ebollizione dell'acqua: senza legami a idrogeno si usa quella di H2S (previsione dell'"extraterrestre"). */
   _ebAcqua() { return this.legamiH ? this.dati.ebollizione.H2O : this.dati.ebollizione.H2S; }
 
-  _cambiaT(d) {
-    this._prevedi('scalda', () => {
-      const p = this.par; p.T = THREE.MathUtils.clamp(p.T + d, T_MIN, T_MAX);
-      this.suoni?.suono('tick'); this._aggiornaTemperatura();
-    });
-  }
-
   /** Aggiorna scale, scritte, stato delle molecole e pannello dopo un cambio di temperatura. */
   _aggiornaTemperatura(forza = false) {
     const p = this.par; if (!p) return;
     const ebs = { H2S: this.dati.ebollizione.H2S, H2O: this._ebAcqua() };
-    let msg = null;
+    let msg = null; const eventi = [];
     for (const [tipo, L] of Object.entries(p.lati)) {
       const eb = ebs[tipo], gas = p.T >= eb;
       L.cursore.position.y = p.yT(p.T);
@@ -549,6 +536,7 @@ export class ModuloAcqua {
       if (gas !== p.gasPrima[tipo] || forza) {
         if (gas && !p.gasPrima[tipo] && !forza) {
           this.suoni?.suono('bolle');
+          eventi.push(tipo === 'H2S' ? 'h2s' : (this.legamiH ? 'h2o' : null));
           msg = tipo === 'H2S' ? { testo: `A ${gradi(ebs.H2S)} H₂S bolle: le sue molecole si staccano e volano via. L'acqua è ancora unita!`, colore: VERDE }
             : { testo: `A ${gradi(ebs.H2O)} anche l'acqua bolle. Ci vuole molto più calore per rompere i legami a idrogeno.`, colore: VERDE };
         }
@@ -560,7 +548,9 @@ export class ModuloAcqua {
     p.etT = this._riscrivi(p.etT, gradi(p.T), GIALLO, 0.16);
     // Agitazione termica: le molecole unite vibrano di piu' quando fa piu' caldo
     for (const m of this.molecole) if (m.gas) m.ampiezza = 0.003 + 0.01 * (p.T - T_MIN) / (T_MAX - T_MIN);
-    if (!forza || msg) this._pannelloParadosso(msg);
+    let avanzato = false;
+    for (const k of eventi) if (k && this._evento(k)) avanzato = true;
+    if (!avanzato && msg) this._pannello(msg);
   }
 
   _creaCoesione() {
@@ -572,7 +562,7 @@ export class ModuloAcqua {
     }
     this._scritta('goccia d\'acqua (molecole ingrandite)', new THREE.Vector3(0, 1.45, -0.8), '#cfe2ff', 0.36);
     this._scritta('- - -  legame a idrogeno', new THREE.Vector3(0.36, 1.08, -0.8), '#8fd3ff', 0.26);
-    this._pulsanteLegami(new THREE.Vector3(-0.36, 1.1, -0.7));
+    this._creaLeva(new THREE.Vector3(-0.36, 1.1, -0.7));
   }
 
   _creaAdesione() {
@@ -600,11 +590,13 @@ export class ModuloAcqua {
     const linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(profilo), new THREE.LineBasicMaterial({ color: 0x9fe3ff }));
     this.radice.add(linea);
     this._scritta('menisco concavo', new THREE.Vector3(0.1, 1.33, z), '#9fe3ff', 0.22);
-    this._scritta('- - -  adesione (acqua-vetro)', new THREE.Vector3(-0.05, 0.99, z), '#3ff0d0', 0.3);
-    this._scritta('- - -  coesione (acqua-acqua)', new THREE.Vector3(0.28, 0.99, z), '#8fd3ff', 0.3);
+    this._scritta('- - -  adesione (acqua-vetro)', new THREE.Vector3(-0.14, 0.99, z), '#3ff0d0', 0.25);
+    this._scritta('- - -  coesione (acqua-acqua)', new THREE.Vector3(0.28, 0.99, z), '#8fd3ff', 0.25);
     // A destra: provetta "vera" con il menisco concavo
-    const t = this._tubo(0.035, 0.3); t.g.position.set(0.5, 1.0, -0.85); this.radice.add(t.g); this._livelloTubo(t, 0.17);
-    this._scritta('provetta di vetro', new THREE.Vector3(0.5, 1.35, -0.85), '#cfe2ff', 0.22);
+    const t = this._tubo(0.035, 0.3); t.g.position.set(0.5, 1.0, -0.85); this._livelloTubo(t, 0.17);
+    const presaP = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), this.matPresa); presaP.position.y = 0.15; t.g.add(presaP);
+    t.g.userData.inizio = t.g.position.clone(); this.scena.add(t.g); this.oggetti.push(t.g); this.provetta = t.g;
+    this._scritta('provetta: prendimi', new THREE.Vector3(0.5, 1.35, -0.85), '#7dffc0', 0.26);
   }
 
   _creaTensione() {
@@ -623,30 +615,42 @@ export class ModuloAcqua {
     this._aloni();
     // Vaschetta con graffetta, insetto e flacone di sapone
     const v = this._vaschetta(new THREE.Vector3(0.45, 1.12, -0.82), 0.3, 0.22, 0.07); this.vasca = v;
-    this._scritta('vaschetta: appoggia qui la graffetta', new THREE.Vector3(0.45, 1.25, -0.93), '#cfe2ff', 0.32);
+    this._scritta('vaschetta: appoggia qui la graffetta', new THREE.Vector3(0.45, 1.25, -0.93), '#cfe2ff', 0.42);
     this._supporto(0.68, 1.095, -0.66, 0.08, 0.05, 0.06);
     this.graffetta = this._creaGraffetta(); this.graffetta.userData.inizio = new THREE.Vector3(0.68, 1.125, -0.66);
     this.graffetta.position.copy(this.graffetta.userData.inizio); this.scena.add(this.graffetta); this.oggetti.push(this.graffetta);
     this.graffetta.userData.stato = 'appoggiata';
     this.insetto = this._creaInsetto(); this.insetto.position.set(0.4, v.centro.y, -0.82); this.radice.add(this.insetto);
-    // Flacone di sapone (solo disegno) e pulsante per far cadere una goccia
-    const flacone = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.08, 12), this.matSapone);
-    flacone.position.set(0.27, 1.16, -0.7); this.radice.add(flacone);
-    const tappo = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.025, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-    tappo.position.set(0.27, 1.212, -0.7); this.radice.add(tappo);
-    const mFl = this._modello('flacone');
-    if (mFl) { flacone.visible = tappo.visible = false; mFl.position.set(0.27, 1.12, -0.7); this.radice.add(mFl); }
-    this.btnSapone = this._comando('Goccia di sapone', 0.3, 0.08, new THREE.Vector3(0.45, 1.39, -0.8), () => {
-      if (this.sapone) { this.avvia('tensione'); return; }    // "Acqua pulita": si ricomincia
-      this._prevedi('sapone', () => this._gocciaSapone());
+    // Flacone di sapone (da afferrare: tenuto sopra la vaschetta fa cadere una goccia) e brocca d'acqua pulita (per ricominciare)
+    this._supporto(0.2, 1.095, -0.68, 0.07, 0.03, 0.07);
+    this.flacone = this._oggettoPresa('flacone', new THREE.Vector3(0.2, 1.11, -0.68), 0.06, 0.1, () => {
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.07, 12), this.matSapone); f.position.y = 0.035; return f;
     });
+    this._scritta('sapone: prendimi', new THREE.Vector3(0.2, 1.27, -0.68), '#7dffc0', 0.24);
+    this._supporto(0.82, 1.095, -0.84, 0.09, 0.03, 0.09);
+    this.brocca = this._oggettoPresa('brocca', new THREE.Vector3(0.82, 1.11, -0.84), 0.07, 0.13, () => {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 14), this.matVetro); b.position.y = 0.055; return b;
+    });
+    this._scritta('acqua pulita: prendimi', new THREE.Vector3(0.82, 1.3, -0.84), '#7dffc0', 0.3);
   }
 
+  /** Oggetto da afferrare: modello Blender `nome` (o il disegno di riserva) con un'area di presa invisibile; torna al suo posto quando si lascia. */
+  _oggettoPresa(nome, pos, raggioPresa, altezzaPresa, riserva) {
+    const g = new THREE.Group();
+    const m = this._modello(nome); g.add(m || riserva());
+    const presa = new THREE.Mesh(new THREE.CylinderGeometry(raggioPresa, raggioPresa, altezzaPresa, 8), this.matPresa); presa.position.y = altezzaPresa / 2; g.add(presa);
+    g.position.copy(pos); g.userData.inizio = pos.clone();
+    this.scena.add(g); this.oggetti.push(g);
+    return g;
+  }
+
+  /** Una goccia di sapone cade dal flacone nella vaschetta: la superficie perde la sua «pelle». */
   _gocciaSapone() {
+    if (this.sapone || this._saponeInCorso) return;
+    this._saponeInCorso = true;
     const v = this.vasca;
-    this.btnSapone.imposta('disattivo', '...');
     this._lanciaGoccia(new THREE.Vector3(v.centro.x - 0.06, v.centro.y + 0.2, v.centro.z), this.matSapone, v.centro.y, () => {
-      this.sapone = true;
+      this._saponeInCorso = false; this.sapone = true;
       this.suoni?.suono('splash');
       // Onda che si allarga sulla superficie
       const onda = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: 0x9dffb0, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
@@ -656,16 +660,30 @@ export class ModuloAcqua {
       const g = this.graffetta;
       if (g && g.userData.stato === 'galleggia' && g.parent === this.scena) this._affondaGraffetta(g);
       if (this.insetto) this.insetto.userData.affonda = performance.now();
-      this.btnSapone.imposta('normale', 'Acqua pulita ↺');
-      this._messaggio('Il sapone è un tensioattivo: abbassa la tensione superficiale e la "pelle" non regge più graffetta e insetto. Anche il surfactante degli alveoli è un tensioattivo.', VERDE);
+      this._messaggio('Anche il surfactante degli alveoli polmonari è un tensioattivo. Versa acqua pulita con la brocca per ricominciare.', VERDE);
+      this._evento('sapone');
     });
+  }
+
+  /** Acqua pulita (brocca versata sulla vaschetta): la superficie torna a sostenere graffetta e insetto. */
+  _pulisciVasca() {
+    const v = this.vasca; if (!v || !this.sapone) return;
+    this.sapone = false;
+    v.acqua.material.color.copy(this.matAcqua.color);
+    if (this.insetto) { this.insetto.userData.affonda = null; this.insetto.rotation.z = 0; }
+    const g = this.graffetta;
+    if (g && g.userData.stato !== 'tenuta') { g.userData.stato = 'torna'; g.userData.caduta = { da: g.position.clone(), t0: performance.now() }; g.userData.arrivo = g.userData.inizio.clone(); }
+    this.suoni?.suono('splash');
+    this._messaggio('Acqua pulita: la superficie ha ritrovato la sua «pelle». Riprova con la graffetta.', VERDE);
   }
 
   _creaGraffetta() {
     const p = [[0.026, -0.004], [-0.024, -0.004], [-0.03, 0.0015], [-0.024, 0.007], [0.032, 0.007], [0.037, 0.001], [0.032, -0.006], [-0.016, -0.006]]
       .map(([x, y]) => new THREE.Vector3(x, 0, y * 1.4));
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 60, 0.0016, 6), this.matMetallo));
+    const filo = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 60, 0.0016, 6), this.matMetallo); g.add(filo);
+    const mGr = this._modello('graffetta');
+    if (mGr) { filo.visible = false; mGr.position.y = -0.0016; g.add(mGr); }   // modello di Blender: il filo poggia sul piano
     const presa = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.05), this.matPresa); g.add(presa);
     const conca = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.05, 24), new THREE.MeshBasicMaterial({ color: 0x1d4f8f, transparent: true, opacity: 0.6, depthWrite: false }));
     conca.rotation.x = -Math.PI / 2; conca.scale.set(1, 0.5, 1); conca.position.y = -0.001; conca.visible = false; g.add(conca);
@@ -699,8 +717,10 @@ export class ModuloAcqua {
     this._supporto(c.x, c.y - 0.02, c.z, 0.34, 0.02, 0.26);
     const moneta = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.008, 40), new THREE.MeshStandardMaterial({ color: 0xd9b45a, metalness: 0.7, roughness: 0.35 }));
     moneta.position.set(c.x, c.y - 0.006, c.z); this.radice.add(moneta);
+    const mMo = this._modello('moneta');
     const bordo = new THREE.Mesh(new THREE.TorusGeometry(R, 0.003, 6, 40), new THREE.MeshStandardMaterial({ color: 0xb8913a, metalness: 0.7, roughness: 0.35 }));
     bordo.rotation.x = Math.PI / 2; bordo.position.set(c.x, c.y - 0.002, c.z); this.radice.add(bordo);
+    if (mMo) { moneta.visible = bordo.visible = false; mMo.position.set(c.x, c.y - 0.006, c.z); this.radice.add(mMo); }
     const cupola = new THREE.Mesh(this.geoCupola, new THREE.MeshStandardMaterial({ color: 0x5aaeff, transparent: true, opacity: 0.6, roughness: 0.05 }));
     cupola.position.copy(c); cupola.scale.set(R * 0.98, 0.0005, R * 0.98); cupola.visible = false; this.radice.add(cupola);
     const pozza = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshStandardMaterial({ color: 0x5aaeff, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -720,32 +740,47 @@ export class ModuloAcqua {
     cg.position.set(0.25, c.y - 0.01, c.z + 0.05); cg.userData.inizio = cg.position.clone();
     this.scena.add(cg); this.oggetti.push(cg); this.contagocce = cg;
     this._scritta('contagocce: prendimi', new THREE.Vector3(0.25, c.y + 0.19, c.z + 0.05), '#7dffc0', 0.24);
-    this._comando('Goccia', 0.18, 0.08, new THREE.Vector3(-0.27, c.y + 0.05, c.z + 0.06), () => this._gocciaMoneta(new THREE.Vector3(c.x + (Math.random() - 0.5) * 0.02, c.y + 0.2, c.z)));
-    this._comando('Asciuga ↺', 0.18, 0.08, new THREE.Vector3(-0.27, c.y - 0.05, c.z + 0.06), () => this.avvia('moneta'));
+    // Spugna da afferrare: passata sopra la moneta la asciuga
+    this._supporto(-0.27, c.y - 0.045, c.z + 0.05, 0.1, 0.03, 0.08);
+    this.spugna = this._oggettoPresa('spugna', new THREE.Vector3(-0.27, c.y - 0.02, c.z + 0.05), 0.05, 0.05, () => {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.04), new THREE.MeshStandardMaterial({ color: 0xf5cc2e })); return sp;
+    });
+    this.spugna.children[this.spugna.children.length - 1].position.y = 0;   // la presa sta attorno al centro della spugna
+    this._scritta('spugna: prendimi', new THREE.Vector3(-0.27, c.y + 0.06, c.z + 0.05), '#7dffc0', 0.24);
   }
 
-  /** Una goccia sulla moneta (dopo la previsione). */
+  /** Una goccia dal contagocce sulla moneta. */
   _gocciaMoneta(da) {
     const m = this.mon; if (!m) return;
-    this._prevedi('moneta', () => {
-      this.suoni?.suono('goccia');
-      if (this.contagocce?.userData.tenuto) this.vibra?.(this.contagocce, 0.15, 20);
-      const sopra = Math.hypot(da.x - m.c.x, da.z - m.c.z) < m.R;
-      const fondo = sopra && !m.traboccata ? m.c.y + m.cupola.scale.y : m.c.y - 0.009;
-      this._lanciaGoccia(da, this.matGoccia, fondo, () => this._arrivaGoccia(sopra));
-    });
+    this.suoni?.suono('goccia');
+    if (this.contagocce?.userData.tenuto) this.vibra?.(this.contagocce, 0.15, 20);
+    const sopra = Math.hypot(da.x - m.c.x, da.z - m.c.z) < m.R;
+    const fondo = sopra && !m.traboccata ? m.c.y + m.cupola.scale.y : m.c.y - 0.009;
+    this._lanciaGoccia(da, this.matGoccia, fondo, () => this._arrivaGoccia(sopra));
+  }
+
+  /** Asciuga la moneta (spugna): si puo' rifare la prova. */
+  _asciugaMoneta() {
+    const m = this.mon; if (!m || (m.n === 0 && !m.traboccata)) return;
+    m.n = 0; m.traboccata = false; m.sopraBordo = false; m.pozzaR = 0; m.cap = 22 + Math.floor(Math.random() * 9);
+    m.cupola.visible = false; m.cupola.scale.y = 0.0005; m.pozza.visible = false; m.pozza.scale.setScalar(0.001);
+    m.et = this._riscrivi(m.et, 'Gocce: 0', '#ffffff', 0.24);
+    this.suoni?.suono('splash');
+    if (!this._evento('asciuga')) this._messaggio('Moneta asciutta: puoi riprovare.', VERDE);
   }
 
   _arrivaGoccia(sopra) {
     const m = this.mon; if (!m) return;
     if (!sopra) { this.suoni?.suono('splash'); m.pozzaR = Math.min(0.15, m.pozzaR + 0.01); return; }
-    if (m.traboccata) { m.pozzaR = Math.min(0.16, m.pozzaR + 0.006); this.suoni?.suono('goccia'); this._pannelloMoneta({ testo: 'È già traboccata: premi "Asciuga" per ricominciare.', colore: ROSSO }); return; }
+    if (m.traboccata) { m.pozzaR = Math.min(0.16, m.pozzaR + 0.006); this.suoni?.suono('goccia'); this._messaggio('È già traboccata: passa la spugna sulla moneta per asciugarla.', ROSSO); return; }
     m.n++;
     m.et = this._riscrivi(m.et, `Gocce: ${m.n}`, '#ffffff', 0.24);
+    this._evento('goccia');
     if (m.n > m.cap) {   // la "pelle" non regge piu': trabocca
       m.traboccata = true; m.pozzaR = 0.15;
       this.suoni?.suono('splash');
-      this._pannelloMoneta({ testo: `Traboccata alla goccia ${m.n}! La tensione superficiale ha retto ${m.cap} gocce, poi la "pelle" si è rotta e l'acqua è scesa dalla moneta.`, colore: ROSSO });
+      this._evento('trabocca');
+      this._messaggio(`Traboccata alla goccia ${m.n}! Prova ancora e confronta il numero.`, ROSSO);
       return;
     }
     this.suoni?.suono('goccia');
@@ -753,8 +788,8 @@ export class ModuloAcqua {
     m.cupola.visible = true; m.cupola.scale.y = h;
     if (!m.sopraBordo && h > 0.02) {
       m.sopraBordo = true;
-      this._pannelloMoneta({ testo: 'Guarda di lato: l\'acqua è già più alta del bordo della moneta, ma non trabocca! La "pelle" la tiene come un palloncino.', colore: VERDE });
-    } else this._pannelloMoneta();
+      this._messaggio('Guarda di lato: l\'acqua è già più alta del bordo, ma non trabocca! La «pelle» la tiene come un palloncino.', VERDE);
+    } else this._pannello();
   }
 
   /** Fa cadere una goccia da `da` fino all'altezza `fino`, poi chiama `arrivo`. */
@@ -772,7 +807,7 @@ export class ModuloAcqua {
     this.tubiFissi = [[-0.15, 0.03, 'largo'], [-0.03, 0.017, 'medio'], [0.09, 0.009, 'sottile']].map(([x, r, nome]) => {
       const t = this._tubo(r, 0.34); t.g.position.set(x, v.centro.y - 0.06, v.centro.z); this.radice.add(t.g);
       t.meta = 0.06 + K / r; this._livelloTubo(t, 0.06);
-      this._scritta(nome, new THREE.Vector3(x, v.centro.y + 0.31, v.centro.z), '#cfe2ff', 0.16);
+      this._scritta(nome, new THREE.Vector3(x, v.centro.y + 0.31, v.centro.z), '#cfe2ff', 0.2);
       return t;
     });
     this.etTubi = this._scritta('più sottile = più in alto', new THREE.Vector3(-0.03, 1.47, -0.85), GIALLO, 0.34);
@@ -783,16 +818,16 @@ export class ModuloAcqua {
     const presa = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 8), this.matPresa); presa.position.y = 0.13; t.g.add(presa);
     t.g.position.set(0.38, 1.08, -0.75); t.g.userData.inizio = t.g.position.clone(); t.altezza = K / 0.012;
     this.scena.add(t.g); this.oggetti.push(t.g); this.tuboMobile = t;
-    this._scritta('tubicino', new THREE.Vector3(0.38, 1.38, -0.75), '#7dffc0', 0.16);
-    this._scritta('Nelle piante: lo xilema è fatto di tubicini sottilissimi', new THREE.Vector3(0.45, 1.25, -0.75), '#b8f0c8', 0.4);
+    this._scritta('tubicino: prendimi', new THREE.Vector3(0.38, 1.38, -0.75), '#7dffc0', 0.26);
+    this._scritta('Nelle piante: lo xilema è fatto di tubicini sottilissimi', new THREE.Vector3(0.45, 1.25, -0.75), '#b8f0c8', 0.55);
     // Striscia di carta assorbente e zolletta di zucchero (a sinistra): si bagnano dal basso verso l'alto
     this._supporto(-0.4, 1.065, -0.72, 0.16, 0.03, 0.07);
     this.assorbenti = [
       this._assorbente('carta', 0.04, 0.2, 0.003, 0xf4f4f0, 0x7fa9d6, 0.08, new THREE.Vector3(-0.44, 1.08, -0.72)),
       this._assorbente('zolletta', 0.035, 0.035, 0.035, 0xfbfbf7, 0x9cc8ee, 0.35, new THREE.Vector3(-0.36, 1.08, -0.72)),
     ];
-    this._scritta('carta', new THREE.Vector3(-0.44, 1.33, -0.72), '#7dffc0', 0.1);
-    this._scritta('zucchero', new THREE.Vector3(-0.36, 1.15, -0.72), '#7dffc0', 0.13);
+    this._scritta('carta: prendimi', new THREE.Vector3(-0.44, 1.33, -0.72), '#7dffc0', 0.22);
+    this._scritta('zucchero: prendimi', new THREE.Vector3(-0.34, 1.15, -0.72), '#7dffc0', 0.26);
   }
 
   /** Oggetto che assorbe l'acqua (origine in basso): la parte bagnata cresce dal basso. velocita' = frazione al secondo. */
@@ -800,6 +835,8 @@ export class ModuloAcqua {
     const g = new THREE.Group();
     const asciutto = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), new THREE.MeshStandardMaterial({ color: coloreAsciutto, roughness: 0.9 }));
     asciutto.position.y = ly / 2; g.add(asciutto);
+    const mZo = nome === 'zolletta' ? this._modello('zolletta') : null;
+    if (mZo) { asciutto.visible = false; g.add(mZo); }   // zolletta di Blender, con la superficie irregolare
     const geoB = new THREE.BoxGeometry(lx * 1.04, 1, lz * 1.15); geoB.translate(0, 0.5, 0);
     const bagnato = new THREE.Mesh(geoB, new THREE.MeshStandardMaterial({ color: coloreBagnato, roughness: 0.4, transparent: true, opacity: 0.9 }));
     bagnato.scale.y = 0.0001; bagnato.visible = false; g.add(bagnato);
@@ -826,16 +863,16 @@ export class ModuloAcqua {
     const m = this.molecole.find((x) => x.g === o);
     if (m) {
       m.tenuta = true; m.libera = false;
-      if (this.vista === 'tensione') { this.evidenziate = [m]; this._aloni(); this._messaggio('Portala in superficie e poi in profondità: guarda la freccia gialla.'); }
-      else if (this.vista !== 'paradosso' && this.legamiH) this._messaggio('Tirala lontano: i legami a idrogeno si allungano (arancioni) e la trattengono.');
+      if (this.vista === 'tensione') { this.evidenziate = [m]; this._aloni(); }
+      if (this.vista === 'coesione') this._evento('tira');
       return;
     }
     if (o === this.graffetta) { o.userData.stato = 'tenuta'; o.userData.caduta = null; o.userData.conca.visible = false; this._messaggio('Appoggiala piano, quasi a contatto con l\'acqua. Se la lasci cadere dall\'alto...'); }
-    if (this.tuboMobile && o === this.tuboMobile.g) this._messaggio('Immergi la parte bassa del tubicino nella vaschetta e aspetta.');
-    if (this.par && o === this.par.pomello) { o.userData.tenuto = true; this._prevedi('scalda'); }
-    if (o === this.contagocce) o.userData.tenuto = true;
-    if (o === this.contagocce) this._pannelloMoneta({ testo: 'Tieni la punta del contagocce sopra la moneta: le gocce cadono da sole.', colore: GIALLO });
-    if (this.assorbenti?.includes(o)) this._messaggio(`Immergi la parte bassa della ${o.userData.nome === 'carta' ? 'carta assorbente' : 'zolletta'} nella vaschetta e aspetta.`);
+    if (this.par && o === this.par.pomello) o.userData.tenuto = true;
+    if (this.leva && o === this.leva.g) this.leva.tenuta = true;
+    if (o === this.provetta) this._evento('provetta');
+    if (o === this.contagocce) { o.userData.tenuto = true; this._evento('prendi'); }
+    if (o === this.spugna || o === this.flacone || o === this.brocca) o.userData.tenuto = true;
   }
 
   alRilascio(o) {
@@ -848,8 +885,8 @@ export class ModuloAcqua {
       const vicina = this.molecole.some((x) => x !== m && x.legami && x.g.position.distanceTo(p) < D_TORNA);
       m.libera = !vicina;
       if (this.vista === 'paradosso') return;
-      if (vicina) { this.suoni?.suono('legame'); this._messaggio('I legami a idrogeno l\'hanno riportata tra le altre: è la coesione.', VERDE); }
-      else { this.suoni?.suono('errore'); this._messaggio('Troppo lontana: i legami a idrogeno si sono rotti. Riavvicinala alle altre e lasciala.', ROSSO); }
+      if (vicina) { this.suoni?.suono('legame'); this._messaggio('I legami a idrogeno l\'hanno riportata tra le altre: è la coesione.', VERDE); if (this.vista === 'coesione') this._evento('ritorna'); }
+      else { this.suoni?.suono('errore'); this._messaggio('Troppo lontana: i legami a idrogeno si sono rotti. Riavvicinala alle altre e lasciala.', ROSSO); if (this.vista === 'coesione') this._evento('rompi'); }
       return;
     }
     if (o === this.graffetta) this._rilasciaGraffetta(o);
@@ -858,7 +895,8 @@ export class ModuloAcqua {
       else this._torna(o);
     }
     if (this.par && o === this.par.pomello) { o.userData.tenuto = false; this._posaPomello(); }
-    if (o === this.contagocce) { o.userData.tenuto = false; this._torna(o); }
+    if (this.leva && o === this.leva.g) { this.leva.tenuta = false; this._posaLeva(); }
+    if (o === this.contagocce || o === this.provetta || o === this.spugna || o === this.flacone || o === this.brocca) { o.userData.tenuto = false; this._torna(o); }
     if (this.assorbenti?.includes(o) && !this._immerso(o)) this._torna(o);
   }
 
@@ -884,11 +922,11 @@ export class ModuloAcqua {
     if (this._dentroVasca(p, 0.03) && p.y - sup < 0.05 && p.y > sup - 0.01 && !this.sapone) {
       g.userData.stato = 'galleggia'; g.userData.arrivo = new THREE.Vector3(p.x, sup + 0.002, p.z);
       this.suoni?.suono('successo');
-      this._messaggio('Galleggia! L\'acciaio è più denso dell\'acqua, ma la "pelle" della superficie la sostiene: guarda la conca.', VERDE);
+      this._evento('galleggia');
     } else if (this._dentroVasca(p, 0.02)) {
       this._affondaGraffetta(g, p);
       this.suoni?.suono('errore');
-      this._messaggio(this.sapone ? 'Con il sapone la superficie non regge più: la graffetta affonda. Premi "Acqua pulita".'
+      this._messaggio(this.sapone ? 'Con il sapone la superficie non regge più: la graffetta affonda. Versa acqua pulita con la brocca.'
         : 'È caduta dall\'alto: ha rotto la superficie ed è affondata. Riprendila e appoggiala piano.', ROSSO);
     } else {
       g.userData.stato = 'torna'; g.userData.arrivo = g.userData.inizio.clone();
@@ -1057,6 +1095,14 @@ export class ModuloAcqua {
       const h = atomi[i].H[0].distanceTo(s) < atomi[i].H[1].distanceTo(s) ? atomi[i].H[0] : atomi[i].H[1];
       seg(s, h, CIANO); conta[i]++;
     }
+    if (this.vista === 'adesione') {
+      mol.forEach((m, i) => {
+        if (!m.tenuta) return;
+        const alVetro = this.siti.some((st) => P[i].distanceTo(st) <= D_SITO);
+        if (alVetro) this._evento('adesione');
+        else if (conta[i] > 0) this._evento('coesione');
+      });
+    }
     this.lineeGeo.setDrawRange(0, n * 2);
     for (const a of ['position', 'color', 'lineDistance']) this.lineeGeo.attributes[a].needsUpdate = true;
     // Vibrazione: legame rotto = colpo deciso; legami tesi = piccoli impulsi
@@ -1088,6 +1134,7 @@ export class ModuloAcqua {
       F.ris.visible = forte;
       if (forte) { F.ris.position.copy(p); F.ris.setDirection(somma.clone().normalize()); F.ris.setLength(Math.min(0.14, 0.035 * somma.length()), 0.022, 0.016); }
       const testo = forte ? (somma.y < -0.3 ? 'risultante verso l\'interno' : 'risultante non nulla') : 'risultante ≈ 0';
+      if (m.tenuta) this._evento(forte ? (somma.y < -0.3 ? 'superficie' : null) : 'interna');
       if (testo !== F.testo || !F.etichetta) {
         if (F.etichetta) { this.radice.remove(F.etichetta); F.etichetta.material.map.dispose(); }
         F.etichetta = this._etichetta(testo, forte ? '#ffd23f' : '#9fd8ff', 0.3); this.radice.add(F.etichetta); F.testo = testo;
@@ -1132,12 +1179,34 @@ export class ModuloAcqua {
       this.onda.mesh.scale.setScalar(0.01 + s * 0.12); this.onda.mesh.material.opacity = 0.8 * (1 - s);
       if (s >= 1) { this.radice.remove(this.onda.mesh); this.onda = null; }
     }
-    if (this.btnSapone && this.btnSapone.stato === 'disattivo' && !this.gocce.length && !this.sapone) this.btnSapone.imposta('normale', 'Goccia di sapone');
+    // Flacone tenuto sopra la vaschetta: cade una goccia di sapone. Brocca tenuta sopra la vaschetta: acqua pulita.
+    const v = this.vasca;
+    if (v && this.flacone?.userData.tenuto && !this.sapone && !this._saponeInCorso) {
+      const q = this._pos(this.flacone);
+      if (this._dentroVasca(q, 0) && q.y > v.centro.y + 0.03 && q.y < v.centro.y + 0.3) this._gocciaSapone();
+    }
+    const br = this.brocca;
+    if (v && br) {
+      const q = this._pos(br), sopra = br.userData.tenuto && this._dentroVasca(q, -0.05) && q.y > v.centro.y + 0.05 && q.y < v.centro.y + 0.32;
+      if (sopra) {
+        br.userData.verso = (br.userData.verso || 0) + dt;
+        if (!this.getto) { this.getto = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6), new THREE.MeshBasicMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.8 })); this.getto.raycast = () => {}; this.scena.add(this.getto); }
+        const bocca = new THREE.Vector3(q.x - 0.045, q.y + 0.112, q.z), lung = Math.max(0.01, bocca.y - v.centro.y);
+        this.getto.visible = true; this.getto.scale.set(1, lung, 1); this.getto.position.set(bocca.x, bocca.y - lung / 2, bocca.z);
+        if (br.userData.verso > 0.8) { br.userData.verso = 0; this._pulisciVasca(); }
+      } else { br.userData.verso = 0; if (this.getto) this.getto.visible = false; }
+    }
     // Moneta: gocce dal contagocce tenuto sopra la moneta; cupola che si abbassa e pozza che si allarga quando trabocca
     const m = this.mon;
     if (m) {
       const cg = this.contagocce;
-      if (cg && cg.userData.tenuto && ora - m.ultimaGoccia > 600 && !this.prev) {
+      const sp = this.spugna;
+      if (sp?.userData.tenuto && (m.n > 0 || m.traboccata)) {   // spugna passata sopra la moneta: la asciuga
+        const q = this._pos(sp);
+        if (Math.hypot(q.x - m.c.x, q.z - m.c.z) < m.R + 0.02 && Math.abs(q.y - m.c.y) < 0.06) { sp.userData.asciuga = (sp.userData.asciuga || 0) + dt; if (sp.userData.asciuga > 0.5) { sp.userData.asciuga = 0; this._asciugaMoneta(); } }
+        else sp.userData.asciuga = 0;
+      }
+      if (cg && cg.userData.tenuto && ora - m.ultimaGoccia > 600) {
         const punta = this._pos(cg);
         if (Math.hypot(punta.x - m.c.x, punta.z - m.c.z) < m.R + 0.03 && punta.y > m.c.y + 0.03 && punta.y < m.c.y + 0.35) {
           m.ultimaGoccia = ora; this._gocciaMoneta(punta);
@@ -1147,6 +1216,7 @@ export class ModuloAcqua {
       if (m.pozzaR > 0) { m.pozza.visible = true; const r = m.pozza.scale.x + (m.pozzaR - m.pozza.scale.x) * Math.min(1, dt * 3); m.pozza.scale.setScalar(r); }
     }
     // Tubi fissi della capillarita': si riempiono dopo la previsione
+    if (this._tubiDopo && ora >= this._tubiDopo) { this._tubiDopo = 0; this.tubiVia = true; }
     if (this.tubiVia) {
       let pieni = true;
       for (const tb of this.tubiFissi) {
@@ -1154,7 +1224,7 @@ export class ModuloAcqua {
       }
       if (pieni && this.etTubi && !this.etTubi.visible) {
         this.etTubi.visible = true;
-        this._messaggio('Nel tubo sottile l\'acqua sale di più: l\'adesione alle pareti tira su una colonna d\'acqua più leggera. Ora prova tu con tubicino, carta e zucchero.', VERDE);
+        this._evento('tubi');
       }
     }
     const tm = this.tuboMobile;
@@ -1162,6 +1232,7 @@ export class ModuloAcqua {
       const meta = this._livelloMobile();
       const v = meta > tm.livello ? Math.min(meta, tm.livello + dt * 0.06) : Math.max(meta, tm.livello - dt * 0.2);   // sale piano, scende in fretta
       if (Math.abs(v - tm.livello) > 1e-5) this._livelloTubo(tm, v);
+      if (meta > 0.03) this._evento('tubo');
     }
     // Carta assorbente e zolletta: la parte bagnata sale finche' l'oggetto resta immerso (e resta bagnata)
     for (const a of this.assorbenti || []) {
@@ -1169,16 +1240,15 @@ export class ModuloAcqua {
       if (this._immerso(a) && u.quanto < 1) {
         u.quanto = Math.min(1, u.quanto + u.velocita * dt);
         u.bagnato.visible = true; u.bagnato.scale.y = u.ly * u.quanto;
-        if (!u.avvisato) {
-          u.avvisato = true; this.suoni?.suono('goccia');
-          this._messaggio(u.nome === 'carta' ? 'L\'acqua sale nella carta: tra le fibre ci sono tanti canali sottilissimi, come tubicini.'
-            : 'L\'acqua sale nella zolletta passando negli spazi sottili tra i granelli di zucchero.', VERDE);
-        }
+        if (!u.avvisato) { u.avvisato = true; this.suoni?.suono('goccia'); }
+        if (u.quanto > 0.25) this._evento(u.nome);
       }
     }
     // Temperatura dal pomello tenuto in mano (solo dopo la previsione)
     const p = this.par;
-    if (p && p.pomello.userData.tenuto && this.previsti.has('scalda')) {
+    const lv = this.leva;
+    if (lv?.tenuta) this._impostaLegami(lv.g.getWorldPosition(new THREE.Vector3()).x > lv.b.xc);   // oltre la meta' del binario scatta SÌ/NO
+    if (p && p.pomello.userData.tenuto) {
       const b = p.binario, x = p.pomello.getWorldPosition(new THREE.Vector3()).x;
       const T = Math.round(THREE.MathUtils.clamp(T_MIN + (x - (b.xc - b.L / 2)) / b.L * (T_MAX - T_MIN), T_MIN, T_MAX) / 5) * 5;
       if (T !== p.T) { p.T = T; this._aggiornaTemperatura(); if (T % 20 === 0) this.vibra?.(p.pomello, 0.1, 15); }
