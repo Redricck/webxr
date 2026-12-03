@@ -99,11 +99,9 @@ export class Orchestrale extends Sintetizzatore {
   async _decodifica() {
     const ac = this.ac;
     try {
-      const buffer = new Map();
-      for (const [f, dati] of this.grezzi) {                         // uno alla volta: meno picchi di memoria e di calcolo
-        buffer.set(f, await ac.decodeAudioData(dati.slice(0)));
-        if (this.chiuso) return;
-      }
+      // Tutti insieme: uno alla volta, a ogni file si aspetterebbe un fotogramma (secondi persi su un visore lento)
+      const buffer = new Map(await Promise.all([...this.grezzi].map(async ([f, dati]) => [f, await ac.decodeAudioData(dati.slice(0))])));
+      if (this.chiuso) return;
       this.strumenti = new Map(Object.entries(this.mappa.strumenti).map(([nome, lista]) =>
         [nome, lista.map((c) => ({ ...c, buffer: buffer.get(c.file) }))]));
       this.grezzi = null; this.stato = 'campioni';
