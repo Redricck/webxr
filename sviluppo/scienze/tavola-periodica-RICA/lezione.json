@@ -11,5 +11,31 @@
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Dati degli elementi da Periodic-Table-JSON (CC BY-SA). Nomi italiani, descrizioni delle famiglie e testi dei legami scritti con Claude: da far controllare."
+  "note": "Dati degli elementi da Periodic-Table-JSON (CC BY-SA). Nomi italiani, descrizioni delle famiglie e testi dei legami scritti con Claude: da far controllare.",
+  "sezioni": [
+    {
+      "id": "tavola",
+      "nome": "Tavola periodica"
+    },
+    {
+      "id": "H2",
+      "nome": "Legami: H₂"
+    },
+    {
+      "id": "HCl",
+      "nome": "Legami: HCl"
+    },
+    {
+      "id": "H2O",
+      "nome": "Legami: H₂O"
+    },
+    {
+      "id": "NaCl",
+      "nome": "Legami: NaCl"
+    },
+    {
+      "id": "MgO",
+      "nome": "Legami: MgO"
+    }
+  ]
 }

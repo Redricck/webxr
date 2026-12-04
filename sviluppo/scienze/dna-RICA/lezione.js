@@ -2,7 +2,7 @@
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). Il codice della simulazione e' in dna.js, i dati in dna.json.
 import { PannelloTesto } from 'comune/pannello.js';
 
-let dna = null, pannello = null;
+let dna = null, pannello = null, btnModoRef = null;
 
 export default {
   async avvia(ctx) {
@@ -30,6 +30,7 @@ export default {
       btnModo.imposta('normale', nuovo === 'replicazione' ? 'Replicazione' : 'Trascrizione RNA');
       dna.avvia(nuovo);
     }, ctx.ambiente), 1);
+    btnModoRef = btnModo;
 
     ctx.interazione = {
       afferrabili: () => dna.pezzi,
@@ -48,10 +49,18 @@ export default {
 
   aggiorna(t) { dna?.aggiorna(t); },
 
+  // Modalita' classe (comune/classe.js): sezione = replicazione oppure trascrizione
+  statoClasse() { return dna ? { sezione: dna.modo, sezioneNome: dna.modo === 'replicazione' ? 'Replicazione' : 'Trascrizione RNA', passo: null, totale: null } : null; },
+  vaiClasse({ sezione }) {
+    if (!dna || !['replicazione', 'trascrizione'].includes(sezione) || dna.modo === sezione) return;
+    btnModoRef?.imposta('normale', sezione === 'replicazione' ? 'Replicazione' : 'Trascrizione RNA');
+    dna.avvia(sezione);
+  },
+
   chiudi() {
     if (!dna) return;
     dna.pulisci();
     dna.helice.parent?.remove(dna.helice);
-    dna = null; pannello = null;
+    dna = null; pannello = null; btnModoRef = null;
   },
 };

@@ -3,7 +3,7 @@
 // i dati delle elettronegativita' in tavola.json, i modelli 3D (fatti in Blender) in modelli/.
 // Nel banco niente pulsanti: ogni esperimento si fa afferrando oggetti, e la guida passo-passo e' nel pannello.
 // In basso restano solo i pulsanti per passare da un esperimento all'altro (Ricentra, Menu e Impostazioni sono nella barra della piattaforma).
-let acqua = null;
+let acqua = null, apriVista = null;
 const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0);
 
 export default {
@@ -46,7 +46,7 @@ export default {
     acqua.alGuida = (testo, n, tot) => ctx.guida(`<b>L'acqua · ${NOMI_VISTE_ACQUA[vistaCorrente]} (${Math.min(n, tot)}/${tot}).</b> ${testo} Visore: grilletto per prendere gli oggetti.`);
 
     function apri(vista) {
-      vistaCorrente = vista;
+      vistaCorrente = vista; apriVista = apri;
       acqua.mostra(true); acqua.avvia(vista);
       for (const [v, b] of Object.entries(bottoni)) b.imposta(v === vista ? 'selezionato' : 'normale');
       btnSfida.imposta('normale', 'Sfida');
@@ -65,5 +65,19 @@ export default {
 
   aggiorna(t) { acqua?.aggiorna(t); },
 
-  chiudi() { if (acqua?.attivo) acqua.mostra(false); acqua = null; window.__acqua = null; },
+  // Modalita' classe (comune/classe.js): il docente sceglie l'esperimento (sezione) e il passo; qui si dice e si porta lo studente li'.
+  statoClasse() {
+    if (!acqua) return null;
+    if (acqua.sfida) return { sezione: 'sfida', sezioneNome: 'Sfida', passo: null, totale: null };
+    const passi = acqua._passi(acqua.vista);
+    return { sezione: acqua.vista, sezioneNome: acqua.vista, passo: acqua.passoIdx, totale: passi ? passi.length : null };
+  },
+  vaiClasse({ sezione, passo }) {
+    if (!acqua || !apriVista || !['paradosso', 'coesione', 'adesione', 'tensione', 'moneta', 'capillarita'].includes(sezione)) return;
+    if (acqua.sfida || acqua.vista !== sezione) apriVista(sezione);   // un'altra vista o la sfida in corso: si apre l'esperimento
+    const n = acqua._passi(sezione).length;
+    if (passo != null && passo !== acqua.passoIdx) { acqua.passoIdx = Math.max(0, Math.min(n, passo)); acqua._pannello(); }   // passo n = esperimento completato
+  },
+
+  chiudi() { if (acqua?.attivo) acqua.mostra(false); acqua = null; apriVista = null; window.__acqua = null; },
 };

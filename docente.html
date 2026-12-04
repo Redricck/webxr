@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pagina del docente - Lezioni VR</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1a2e; color: #fff; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; font-size: 16px; }
+  header { padding: 12px 18px; background: #16223f; border-bottom: 1px solid rgba(110,180,255,.35); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  header h1 { font-size: 20px; margin: 0; }
+  .pallino { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #888; vertical-align: middle; margin-right: 6px; }
+  .on { background: #4cd964; } .off { background: #e0554f; }
+  main { padding: 16px 18px; display: grid; gap: 16px; max-width: 1200px; margin: 0 auto; }
+  section { background: #16223f; border: 1px solid rgba(110,180,255,.25); border-radius: 12px; padding: 14px 16px; }
+  h2 { font-size: 16px; margin: 0 0 10px; color: #9ecbff; font-weight: 600; }
+  .riga { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0; }
+  label { color: #9ecbff; font-size: 14px; }
+  select, input, button { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid #5a6a90; background: #0f1a2e; color: #fff; }
+  input[type=number] { width: 70px; }
+  input[type=text] { min-width: 260px; flex: 1; }
+  button { background: linear-gradient(180deg, #4aa8ff, #2166d8); border-color: #a9d6ff; font-weight: 600; cursor: pointer; }
+  button.sec { background: #44506a; border-color: #6a7595; }
+  button.avviso { background: linear-gradient(180deg, #e8a13a, #b9710f); border-color: #ffd37d; }
+  button:disabled { opacity: .45; cursor: default; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(110,180,255,.18); vertical-align: middle; }
+  th { color: #9ecbff; font-weight: 600; font-size: 14px; }
+  .piccolo { font-size: 13px; color: #9ecbff; }
+  .allineato { color: #4cd964; } .fuori { color: #ffd37d; }
+  iframe { width: 100%; height: 440px; border: 1px solid rgba(110,180,255,.35); border-radius: 10px; background: #000; }
+  code { background: #0f1a2e; padding: 2px 6px; border-radius: 6px; user-select: all; }
+  #errore { color: #ff9e9e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pagina del docente</h1>
+  <span id="stato"><span class="pallino off" id="pallino"></span><span id="testoStato">non collegato</span></span>
+  <span>Classe <b id="codice">-</b></span>
+  <span class="piccolo">Indirizzo per i visori: <code id="indirizzoVisori">-</code></span>
+  <span id="errore"></span>
+</header>
+<main>
+  <section id="accesso" hidden>
+    <h2>Accesso</h2>
+    <div class="riga"><label>Chiave del docente <input id="inChiave" type="text" placeholder="la trovi nella finestra del server"></label>
+      <label>Codice classe <input id="inClasse" type="text" style="min-width:90px;flex:0" placeholder="1234"></label>
+      <button id="btnEntra">Entra</button></div>
+  </section>
+
+  <section id="comandi" hidden>
+    <h2>Cosa fanno i visori</h2>
+    <div class="riga">
+      <label>Lezione <select id="selLezione"></select></label>
+      <label>Sezione <select id="selSezione"></select></label>
+      <label>Passo <button class="sec" id="btnMeno">◀</button> <input id="inPasso" type="number" min="0" value="0"> <button class="sec" id="btnPiu">▶</button> <span class="piccolo" id="infoPassi"></span></label>
+    </div>
+    <div class="riga">
+      <button id="btnPausa" class="avviso">Pausa a tutti</button>
+      <button id="btnTutti">Porta tutti qui</button>
+      <button id="btnChiudi" class="sec">Chiudi la lezione (attesa)</button>
+    </div>
+    <div class="riga"><label>Messaggio a tutti <input id="inMsg" type="text" maxlength="120" placeholder="es. Guardate il banco a destra"></label><button id="btnMsg" class="sec">Invia</button></div>
+  </section>
+
+  <section id="studenti" hidden>
+    <h2>Studenti (<span id="numeri">0</span>)</h2>
+    <table>
+      <thead><tr><th>Visore</th><th>Lezione</th><th>Sezione e passo</th><th>Stato</th><th></th></tr></thead>
+      <tbody id="righe"><tr><td colspan="5" class="piccolo">Nessun visore collegato. Sui visori apri l'indirizzo qui sopra.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="vista" hidden>
+    <h2>Cosa vede <span id="chiVedo"></span> <button class="sec" id="btnChiudiVista" style="float:right">Chiudi vista</button></h2>
+    <div class="piccolo" style="margin-bottom:8px">Vista semplificata: la stessa lezione sul PC, nello stesso punto e dallo stesso sguardo dello studente (non è un video e non mostra le mani).</div>
+    <iframe id="telaio" title="Vista dello studente"></iframe>
+  </section>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var chiave = q.get('chiave') || '', codice = q.get('classe') || '', server = q.get('server') || '';
+  var $ = function (i) { return document.getElementById(i); };
+  var lezioni = [];        // { percorso, titolo, sezioni:[{id,nome,passi}] }
+  var stato = { lezione: null, sezione: null, passo: null, pausa: false };
+  var studenti = [];
+  var ws = null, vedo = null;
+
+  // ---- catalogo delle lezioni (stessi file della piattaforma) ----
+  function carica() {
+    var aree = ['lezioni', 'sviluppo'], fatte = [];
+    return Promise.all(aree.map(function (a) {
+      return fetch(a + '/catalogo.json').then(function (r) { return r.json(); }).then(function (cat) {
+        return Promise.all((cat.lezioni || []).map(function (p) {
+          return fetch(a + '/' + p + '/lezione.json').then(function (r) { return r.json(); }).then(function (m) {
+            fatte.push({ percorso: p, area: a, titolo: m.titolo + (a === 'sviluppo' ? ' (bozza)' : ''), sezioni: m.sezioni || [] });
+          }).catch(function () {});
+        }));
+      }).catch(function () {});
+    })).then(function () { lezioni = fatte; });
+  }
+  var lez = function (p) { return lezioni.filter(function (l) { return l.percorso === p; })[0]; };
+
+  // ---- collegamento ----
+  function url() { return server || ((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/classe-ws'); }
+  function connetti() {
+    ws = new WebSocket(url());
+    ws.onopen = function () { ws.send(JSON.stringify({ t: 'ciao', ruolo: 'docente', classe: codice, chiave: chiave })); };
+    ws.onmessage = function (ev) {
+      var m = JSON.parse(ev.data);
+      if (m.t === 'benvenuto') { codice = m.classe; stato = m.stato; studenti = m.lista; $('pallino').className = 'pallino on'; $('testoStato').textContent = 'collegato'; $('errore').textContent = ''; mostra(); }
+      else if (m.t === 'studenti') { studenti = m.lista; stato = m.stato; disegna(); }
+      else if (m.t === 'errore') { $('errore').textContent = m.motivo === 'chiave-errata' ? 'Chiave errata' : m.motivo; $('accesso').hidden = false; }
+    };
+    ws.onclose = function () { $('pallino').className = 'pallino off'; $('testoStato').textContent = 'collegamento perso, riprovo...'; setTimeout(connetti, 2500); };
+  }
+  function manda(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function comando(campi, a) { manda({ t: 'comando', stato: campi, a: a }); }
+
+  // ---- interfaccia ----
+  function mostra() {
+    $('accesso').hidden = true; $('comandi').hidden = false; $('studenti').hidden = false;
+    $('codice').textContent = codice;
+    var base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'index.html?classe=' + encodeURIComponent(codice) + (server ? '&server=' + encodeURIComponent(server) : '');
+    $('indirizzoVisori').textContent = base;
+    var sel = $('selLezione'); sel.innerHTML = '<option value="">(nessuna: i visori aspettano)</option>';
+    lezioni.forEach(function (l) { var o = document.createElement('option'); o.value = l.percorso; o.textContent = l.titolo; sel.appendChild(o); });
+    disegna();
+  }
+  function sezioniDi(p) { var l = lez(p); return l ? l.sezioni : []; }
+  function disegna() {
+    $('selLezione').value = stato.lezione || '';
+    var ss = sezioniDi(stato.lezione), sel = $('selSezione');
+    sel.innerHTML = ''; ss.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.nome; sel.appendChild(o); });
+    sel.disabled = !ss.length; if (stato.sezione) sel.value = stato.sezione;
+    var cur = ss.filter(function (s) { return s.id === sel.value; })[0];
+    $('inPasso').value = stato.passo == null ? 0 : stato.passo;
+    $('inPasso').disabled = !(cur && cur.passi); $('btnMeno').disabled = $('btnPiu').disabled = $('inPasso').disabled;
+    $('infoPassi').textContent = cur && cur.passi ? '(0 = inizio, ' + cur.passi + ' = completato)' : '';
+    $('btnPausa').textContent = stato.pausa ? 'Riprendi (tutti)' : 'Pausa a tutti';
+    $('btnPausa').className = stato.pausa ? '' : 'avviso';
+    $('numeri').textContent = studenti.filter(function (s) { return s.connesso; }).length + ' collegati su ' + studenti.length;
+    var tb = $('righe'); tb.innerHTML = '';
+    if (!studenti.length) tb.innerHTML = '<tr><td colspan="5" class="piccolo">Nessun visore collegato. Sui visori apri l\'indirizzo qui sopra.</td></tr>';
+    studenti.forEach(function (s) {
+      var u = s.ultimo || {}, tr = document.createElement('tr');
+      var allin = s.connesso && u.lezione === stato.lezione && (stato.sezione == null || u.sezione == null || u.sezione === stato.sezione);
+      var testoPasso = u.sezione ? (nomeSezione(u.lezione, u.sezione) + (u.passo != null ? ' · passo ' + (u.passo + 1) + (u.totale ? '/' + u.totale : '') : '')) : '-';
+      tr.innerHTML = '<td><span class="pallino ' + (s.connesso ? 'on' : 'off') + '"></span><b></b></td><td></td><td></td><td></td><td></td>';
+      tr.children[0].lastChild.textContent = s.nome;
+      tr.children[1].textContent = u.titolo || (s.connesso ? 'in attesa' : '-');
+      tr.children[2].textContent = testoPasso;
+      tr.children[3].innerHTML = s.connesso ? ((u.inVR ? 'in VR' : 'sullo schermo') + (u.pausa ? ' · in pausa' : '') + ' · <span class="' + (allin ? 'allineato' : 'fuori') + '">' + (allin ? 'allineato' : 'fuori posizione') + '</span>') : '<span class="piccolo">scollegato</span>';
+      var b1 = document.createElement('button'); b1.className = 'sec'; b1.textContent = 'Porta qui'; b1.disabled = !s.connesso;
+      b1.onclick = function () { comando(stato, s.id); };
+      var b2 = document.createElement('button'); b2.textContent = 'Vedi'; b2.disabled = !s.connesso; b2.style.marginLeft = '6px';
+      b2.onclick = function () { guarda(s); };
+      tr.children[4].appendChild(b1); tr.children[4].appendChild(b2);
+      tb.appendChild(tr);
+    });
+  }
+  function nomeSezione(p, id) { var s = sezioniDi(p).filter(function (x) { return x.id === id; })[0]; return s ? s.nome : id; }
+
+  function guarda(s) {
+    vedo = s.id; $('vista').hidden = false; $('chiVedo').textContent = s.nome;
+    var base = location.pathname.replace(/[^/]*$/, '') + 'index.html?classe=' + encodeURIComponent(codice) + '&osserva=' + encodeURIComponent(s.id) + '&chiave=' + encodeURIComponent(chiave) + (server ? '&server=' + encodeURIComponent(server) : '');
+    $('telaio').src = base;
+    $('vista').scrollIntoView({ behavior: 'smooth' });
+  }
+  $('btnChiudiVista').onclick = function () { vedo = null; $('vista').hidden = true; $('telaio').src = 'about:blank'; };
+
+  $('selLezione').onchange = function () {
+    var p = this.value || null, ss = sezioniDi(p);
+    comando({ lezione: p, sezione: ss.length ? ss[0].id : null, passo: 0 });
+  };
+  $('selSezione').onchange = function () { comando({ lezione: stato.lezione, sezione: this.value, passo: 0 }); };
+  function passo(d) {
+    var ss = sezioniDi(stato.lezione), cur = ss.filter(function (s) { return s.id === $('selSezione').value; })[0];
+    if (!cur || !cur.passi) return;
+    var n = Math.max(0, Math.min(cur.passi, (parseInt($('inPasso').value, 10) || 0) + d));
+    comando({ lezione: stato.lezione, sezione: cur.id, passo: n });
+  }
+  $('btnMeno').onclick = function () { passo(-1); }; $('btnPiu').onclick = function () { passo(1); };
+  $('inPasso').onchange = function () { passo(0); };
+  $('btnPausa').onclick = function () { comando({ pausa: !stato.pausa }); };
+  $('btnTutti').onclick = function () { comando({ lezione: stato.lezione, sezione: stato.sezione, passo: stato.passo }); };   // rimanda lo stesso stato: i visori tornano al punto del docente
+  $('btnChiudi').onclick = function () { comando({ lezione: null, sezione: null, passo: null, pausa: false }); };
+  $('btnMsg').onclick = function () { var t = $('inMsg').value.trim(); if (t) { comando({ messaggio: t }); $('inMsg').value = ''; } };
+  $('inMsg').onkeydown = function (e) { if (e.key === 'Enter') $('btnMsg').click(); };
+
+  $('btnEntra').onclick = function () { chiave = $('inChiave').value.trim(); codice = $('inClasse').value.trim() || codice; connetti(); };
+  carica().then(function () { if (chiave) connetti(); else { $('accesso').hidden = false; } });
+})();
+</script>
+</body>
+</html>

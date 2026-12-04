@@ -30,6 +30,10 @@ const AUTORE_PIATTAFORMA = 'Riccardo Callà';
  */
 export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const inSviluppo = area === 'sviluppo';
+  // Modalita' classe (solo con ?classe=CODICE nell'indirizzo): il docente comanda i visori da una sua pagina; qui niente menu.
+  // Senza quel parametro la piattaforma si comporta come sempre. Il codice e' in comune/classe.js (caricato solo in quel caso).
+  const parametriUrl = new URLSearchParams(location.search);
+  const inClasse = !!parametriUrl.get('classe');
   const RIGA_INFO = `Lezioni VR · v${versione}${inSviluppo ? ' · AREA SVILUPPO' : ''}`;
 
   // --- Catalogo e dati delle lezioni (testi e dati stanno nei JSON, non nel codice) ---
@@ -185,14 +189,16 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   // =====================================================================================
   const barra = new THREE.Group(); scena.add(barra); barra.visible = false;
   pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.7, -0.5), () => controller.richiediRicentra(), barra, -0.6).mesh.userData.barra = true;   // userData.barra: i test automatici non li premono
-  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => tornaAlMenu(), barra, -0.6).mesh.userData.barra = true;
+  const menuBarra = pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => { if (!inClasse) tornaAlMenu(); }, barra, -0.6);
+  menuBarra.mesh.userData.barra = true; if (inClasse) menuBarra.mesh.visible = false;   // in classe lo studente non esce dalla lezione
 
   // =====================================================================================
   // MENU DEL POLSO (solo con le mani nude): palmo rivolto agli occhi = compaiono Menu, Impostazioni, Ricentra
   // sopra il palmo; si toccano con l'indice dell'altra mano (o si puntano col raggio e si pizzica).
   // =====================================================================================
   const menuPolso = new THREE.Group(); scena.add(menuPolso); menuPolso.visible = false;
-  pulsante('Menu', 0.09, 0.05, new THREE.Vector3(-0.095, 0, 0), () => tornaAlMenu(), menuPolso);
+  const menuPolsoMenu = pulsante('Menu', 0.09, 0.05, new THREE.Vector3(-0.095, 0, 0), () => { if (!inClasse) tornaAlMenu(); }, menuPolso);
+  if (inClasse) menuPolsoMenu.mesh.visible = false;
   aggiungiRotellina(menuPolso, new THREE.Vector3(0, 0, 0), 0, 0.05);
   pulsante('Ricentra', 0.09, 0.05, new THREE.Vector3(0.095, 0, 0), () => controller.richiediRicentra(), menuPolso);
   menuPolso.traverse((o) => { o.renderOrder = 25; });
@@ -405,7 +411,14 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   let banco3D = null, sedia3D = null;   // promesse dei modelli del banco e della sedia (vedi ctx.banco)
   let sediaAttiva = null;                // sedia della lezione in corso (la seduta segue l'impostazione "Sedia")
 
+  // Schermata "in attesa del docente" (solo modalita' classe): al posto del menu, finche' il docente non sceglie una lezione
+  const pannelloAttesa = new PannelloTesto(1.0, 0.4, 1024);
+  pannelloAttesa.mesh.position.set(0, 1.55, -1.05); pannelloAttesa.mesh.visible = false; scena.add(pannelloAttesa.mesh);
+  let inPausa = false;   // pausa decisa dal docente: i controller e il mouse non fanno nulla
+  const ganciFotogramma = [];   // funzioni chiamate a ogni fotogramma (le usa comune/classe.js)
+
   async function avviaLezione(l) {
+    pannelloAttesa.mesh.visible = false;
     chiudiLezione();
     const { ctx, gruppo, bottoni, ambiente } = creaContesto(l);
     const lez = { l, meta: l.meta, modulo: null, gruppo, ambiente, bottoni, ctx, iniziali: [] };
@@ -441,7 +454,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
 
   function tornaAlMenu() {
     chiudiLezione();
-    barra.visible = false; gruppoMenu.visible = true;
+    barra.visible = false; gruppoMenu.visible = !inClasse;
+    pannelloAttesa.mesh.visible = inClasse;
     aggiornaMenu();
     vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.4, -1.0), 1.5, 0, 0.1);
     guida(`<b>${inSviluppo ? 'Area sviluppo (lezioni non approvate)' : 'Lezioni VR'}.</b> Scegli la materia, poi l'esperienza: usa i pulsanti Indietro / Avanti.`);
@@ -485,7 +499,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   aggiornaImp();   // applica le impostazioni salvate
   vistaDesktop = new ControlliDesktop(renderer.domElement, camera, scena, afferrabili, {
     onAfferra: alAfferra, onRilascia: alRilascio, premibili, onPremi: alPremi,
-    bersaglio: new THREE.Vector3(0, 1.3, -0.7), attivo: () => !renderer.xr.isPresenting,
+    bersaglio: new THREE.Vector3(0, 1.3, -0.7), attivo: () => !renderer.xr.isPresenting && !inPausa,
   });
 
   // --- Pulsante VR (solo se il visore supporta immersive-vr) ---
@@ -518,7 +532,9 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   renderer.setAnimationLoop((t, frame) => {
     if (riposizionaImp > 0 && --riposizionaImp === 0 && gruppoImp.visible) posizionaPannelloImp();
     if (gruppoImp.visible) aggiornaStatoMani();
-    controller.aggiorna(frame); visuali.aggiorna(frame); aggiornaMenuPolso();
+    if (!inPausa) controller.aggiorna(frame);
+    visuali.aggiorna(frame); aggiornaMenuPolso();
+    for (const g of ganciFotogramma) { try { g(t / 1000); } catch (e) { console.error(e); } }
     try { lezioneAttiva?.modulo?.aggiorna?.(t / 1000); } catch (e) { console.error(e); }
     renderer.render(scena, camera);
   });
@@ -529,10 +545,23 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
 
   tornaAlMenu();
   // Apertura diretta di una lezione: index.html?l=scienze/dna-RICA (utile per i docenti che provano la loro lezione)
-  const richiesta = new URLSearchParams(location.search).get('l');
-  const daAprire = lezioni.find((x) => x.percorso === richiesta);
+  const richiesta = parametriUrl.get('l');
+  const daAprire = inClasse ? null : lezioni.find((x) => x.percorso === richiesta);
   if (daAprire) avviaLezione(daAprire);
 
+  // Modalita' classe: il docente decide lezione e passo (vedi comune/classe.js e progetto/06-modalita-classe.md)
+  if (inClasse) {
+    const { avviaClasse } = await import('./classe.js');
+    avviaClasse({
+      THREE, renderer, camera, scena, lezioni, PannelloTesto, pannelloAttesa, ganciFotogramma, versione,
+      apri: avviaLezione, attesa: tornaAlMenu, ricentra: () => controller.richiediRicentra(),
+      controllerXR: () => controller.controller,
+      setPausa: (si) => { inPausa = !!si; if (si) controller.rilasciaTutto(); },
+      get lezioneAttiva() { return lezioneAttiva; },
+    }, { codice: parametriUrl.get('classe'), server: parametriUrl.get('server'), nome: parametriUrl.get('nome'), id: parametriUrl.get('id'), chiave: parametriUrl.get('chiave'), osserva: parametriUrl.get('osserva') })
+      .catch((e) => { console.error(e); guida(`<b>Modalità classe: errore.</b> ${e.message}`); });
+  }
+
   // Per i test automatici da console / script (non serve all'utente).
-  window.__piattaforma = { THREE, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
+  window.__piattaforma = { inClasse, THREE, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
 }

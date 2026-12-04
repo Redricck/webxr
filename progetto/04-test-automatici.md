@@ -32,3 +32,6 @@ Le lezioni nuove nel catalogo vengono provate da sole. La pagina espone `window.
 
 ## Test delle mani (hand tracking)
 `node prova-mani.cjs` (in `strumenti/test-xr/`): IWER emula le mani (`device.primaryInputMode = 'hand'`, `hands.right.setPin({anchor:'index-tip', target})`, `updatePinchValue`). Controlla tocco con l'indice, pizzico e trascinamento, menu del polso (`wristRotation: [-0.707,0,0,0.707]` = palmo verso la testa), orchestra con la mano, passaggio controller<->mani. Se il Chromium di Playwright non e' installato: `CHROMIUM=/percorso/chrome node prova-mani.cjs`. Le coordinate vanno corrette con lo spostamento camera-testa (vedi `punta()` nel file). Non prova il Pico 4.
+
+## Modalità classe
+`cd strumenti/test-xr; npm install; npm run test:classe`: avvia il vero server di classe, la pagina del docente e due visori (uno VR emulato, uno su schermo) e controlla che seguano lezione, esperimento, passo, pausa, «porta qui», elenco collegati e vista dello studente. Vedi `progetto/06-modalita-classe.md`.

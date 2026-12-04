@@ -1,0 +1,27 @@
+# Modalità classe: il docente comanda i visori (prototipo, 2026-12-04, ramo `classe-demo`)
+
+Passi per provarla: `PROVA-CLASSE-PICO4.md`. Questo file: come è fatta, come si usa in una classe vera, cosa offre Pico.
+
+## Cosa c'è
+- `strumenti/classe/server.js`: un solo file Node, senza dipendenze. Serve le pagine del sito (non serve `strumenti/`, `sorgenti-3d/`, file nascosti) e fa da centralino WebSocket su `/classe-ws` (WebSocket scritto a mano, RFC 6455). Tiene in memoria le classi: nessun database, nessun dato personale, niente su disco.
+- `docente.html`: pagina del docente (HTML semplice, nessuna libreria). Si apre con `?chiave=…&classe=…`.
+- `comune/classe.js`: client del visore, caricato da `piattaforma.js` **solo** se l'indirizzo ha `?classe=CODICE`. Senza, la piattaforma è identica a prima (test: `npm test` 33 controlli ok, `npm run test:classe` 25 ok).
+- Piattaforma: in classe niente menu né pulsante Menu (schermata «In attesa del docente»), pausa (controller e mouse fermi), `ganciFotogramma` per il client.
+- Lezioni: `lezione.json` ha `"sezioni": [{id, nome, passi?}]` (le legge la pagina del docente); `lezione.js` può avere `statoClasse()` e `vaiClasse({sezione, passo})`. Fatte: acqua (6 esperimenti con passi), DNA (replicazione/trascrizione), molecole (per formula), tavola (tavola + 5 legami). L'orchestra segue solo a livello di lezione (nessuna sezione). Le lezioni nuove senza questi metodi funzionano comunque: si apre la lezione, non la sezione.
+
+## Protocollo (JSON su WebSocket)
+Visore → server: `ciao {ruolo:'studente', classe, id, nome?}`, `rapporto {lezione, titolo, sezione, passo, totale, inVR, pausa}` (a ogni cambio e ogni 2 s), `posa {testa, mani}` (5 volte al secondo, solo se il docente sta guardando quel visore).
+Docente → server: `ciao {ruolo:'docente', classe, chiave}`, `comando {stato:{lezione, sezione, passo, pausa, messaggio}, a?}` (senza `a` vale per tutta la classe e diventa lo stato che chi entra dopo trova), `osserva {id}`.
+Server → visore: `stato`; → docente: `studenti` (elenco con ultimo rapporto), `rapporto`, `posa`. «Porta tutti qui» = rimanda lo stesso stato. Il messaggio è una tantum.
+Vista del docente: `index.html?classe=…&osserva=ID&chiave=…` in un iframe; usa la stessa piattaforma sul PC e mette la telecamera dove è la testa dello studente (stato sincronizzato, non streaming; niente mani).
+
+## Sicurezza (prototipo)
+La chiave del docente (casuale a ogni avvio, o `--chiave`) serve per comandare; il codice classe serve agli studenti per entrare. Non c'è limite ai tentativi sulla chiave: su un server pubblico usarne una lunga. Nessun nome reale: «Visore N» o `&nome=`. Server e pagine non conservano nulla.
+
+## Come funzionerebbe in classe
+1. **PC del docente come server** (come nella demo). Problema HTTPS: il visore apre `http://IP-del-PC:8080` ma WebXR lo rifiuta. Con un certificato locale (mkcert) il visore dovrebbe fidarsi della CA installata, e non ho trovato una procedura verificata per farlo sul Browser Pico: **sconsigliato**. Con un tunnel (Cloudflare) serve internet e il WebSocket è da verificare.
+2. **Consigliato per l'uso vero: pagine su GitHub Pages (già HTTPS) + solo il centralino online.** Il server è un solo file Node senza dipendenze (variabili `PORT`, `CODICE`, `CHIAVE`): si può mettere su un hosting gratuito o a basso costo che dia HTTPS (non ho verificato condizioni e limiti dei servizi gratuiti: da controllare al momento). Gli indirizzi diventano `https://redricck.github.io/webxr/index.html?classe=1234&server=wss://NOME-SERVIZIO` e `…/docente.html?chiave=…&classe=1234&server=wss://NOME-SERVIZIO` (i parametri `server=` ci sono già). Funziona su qualunque rete che lasci uscire HTTPS/WebSocket, e **non dipende dalla comunicazione tra i dispositivi** della rete scolastica.
+3. **Rete della scuola.** Molte Wi-Fi scolastiche e ospiti isolano i dispositivi tra loro («client isolation») o filtrano i siti: la soluzione 1 (visori che contattano il PC) potrebbe quindi non funzionare, mentre la 2 sì finché `github.io` e il servizio del centralino non sono bloccati. Non conosco la rete della scuola: da provare in loco, oppure chiedere all'amministratore di rete di consentire HTTPS verso quei due indirizzi (e, per la soluzione 1, tra i dispositivi).
+
+## Gestione di una flotta di visori con Pico (verificato leggendo la pagina ufficiale)
+PICO Business Device Manager (https://business.picoxr.com/us/software/business-manager): stato dei dispositivi, gestione e configurazione da remoto (riavvio, spegnimento, cancellazione), iscrizione di molti dispositivi in blocco, schermata Home personalizzabile e **modalità kiosk**, distribuzione di app, file e pacchetti di configurazione a gruppi, ruoli e accesso con email aziendale. La pagina elenca come visori supportati Pico 4 Ultra Enterprise, G3 e Neo3; **il Pico 4 normale non è citato**. Non dice se si possa aprire un indirizzo web all'avvio, né nulla su streaming/trasmissione dello schermo, né i prezzi (c'è una voce «Pricing», non letta). Un'altra pagina di Pico sull'argomento non era raggiungibile. Esistono servizi di terze parti per gestire flotte Pico (ArborXR, ManageXR: compaiono nei risultati di ricerca, **non verificati**). Conclusione: la gestione dei dispositivi (kiosk, aggiornamenti) e questa modalità classe (cosa mostrare nella lezione) sono cose diverse e si possono usare insieme; per la scuola resta da capire se i visori sono Enterprise.

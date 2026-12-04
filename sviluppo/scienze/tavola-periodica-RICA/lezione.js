@@ -1,6 +1,6 @@
 // Lezione "Tavola periodica" con la vista "Legami" (ex modulo 2 di scienze-vr), nel formato delle lezioni della piattaforma.
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). tavola.js = tavola e atomo, legami.js = legami covalenti e ionici, dati in tavola.json.
-let tavola = null, legami = null;
+let tavola = null, legami = null, apriLegamiRef = null, chiudiLegamiRef = null;
 const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0);
 const dentro = (o, radice) => { for (let x = o; x; x = x.parent) if (x === radice) return true; return false; };
 
@@ -56,6 +56,7 @@ export default {
       ctx.guida('<b>Tavola periodica.</b> Clicca un elemento per vedere le informazioni e il modello dell\'atomo (gli elettroni esterni sono arancioni). Visore: punta e premi il grilletto.');
     }
 
+    apriLegamiRef = apriLegami; chiudiLegamiRef = chiudiLegami;
     ctx.interazione = {
       afferrabili: () => legami.afferrabili,           // si prendono solo gli atomi della vista Legami
       alAfferra: (o) => legami.alAfferra(o),
@@ -73,5 +74,13 @@ export default {
 
   aggiorna(t) { tavola?.aggiorna(t); legami?.aggiorna(t); },
 
-  chiudi() { tavola?.mostra(false); legami?.mostra(false); tavola = null; legami = null; },
+  // Modalita' classe (comune/classe.js): sezione = 'tavola' oppure il caso dei Legami (H2, HCl, H2O, NaCl, MgO)
+  statoClasse() { return tavola ? { sezione: legami?.attivo ? legami.caso : 'tavola', passo: null, totale: null } : null; },
+  vaiClasse({ sezione }) {
+    if (!tavola || !apriLegamiRef) return;
+    if (sezione === 'tavola') { if (legami.attivo) chiudiLegamiRef(); }
+    else if (['H2', 'HCl', 'H2O', 'NaCl', 'MgO'].includes(sezione) && (!legami.attivo || legami.caso !== sezione)) apriLegamiRef(sezione);
+  },
+
+  chiudi() { tavola?.mostra(false); legami?.mostra(false); tavola = null; legami = null; apriLegamiRef = chiudiLegamiRef = null; },
 };

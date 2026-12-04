@@ -82,3 +82,6 @@ Lo script rifiuta in `lezioni/` qualunque lezione non revisionata.
 
 ## Pubblicare
 Vedi `PUBBLICAZIONE.md`. Dopo ogni modifica a `comune/` si aggiorna la versione con `python strumenti/aggiorna-piattaforma.py 2.N`, così il visore non usa file vecchi.
+
+## Modalità classe (facoltativo)
+Se il docente deve poter portare gli studenti a un punto preciso della tua lezione, aggiungi in `lezione.json` `"sezioni": [{"id": "coesione", "nome": "Coesione", "passi": 4}]` (`passi` solo se l'esperimento ha passi numerati) e in `lezione.js` due metodi: `statoClasse()` (restituisce `{sezione, passo, totale}`: dove si trova lo studente) e `vaiClasse({sezione, passo})` (porta la lezione lì; deve poter essere chiamato più volte con gli stessi valori). Senza, il docente può solo aprire la lezione. Vedi `progetto/06-modalita-classe.md`.

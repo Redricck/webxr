@@ -11,5 +11,47 @@
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Elenco molecole e atomi-esca scritti con Claude: da far controllare a un insegnante. v1.1 (2026-12-04): gli atomi di partenza formano una nube in 3D."
+  "note": "Elenco molecole e atomi-esca scritti con Claude: da far controllare a un insegnante. v1.1 (2026-12-04): gli atomi di partenza formano una nube in 3D.",
+  "sezioni": [
+    {
+      "id": "H2O",
+      "nome": "H₂O"
+    },
+    {
+      "id": "CO2",
+      "nome": "CO₂"
+    },
+    {
+      "id": "CH4",
+      "nome": "CH₄"
+    },
+    {
+      "id": "NH3",
+      "nome": "NH₃"
+    },
+    {
+      "id": "H2",
+      "nome": "H₂"
+    },
+    {
+      "id": "O2",
+      "nome": "O₂"
+    },
+    {
+      "id": "N2",
+      "nome": "N₂"
+    },
+    {
+      "id": "HCN",
+      "nome": "HCN"
+    },
+    {
+      "id": "CH2O",
+      "nome": "CH₂O"
+    },
+    {
+      "id": "C2H2",
+      "nome": "C₂H₂"
+    }
+  ]
 }

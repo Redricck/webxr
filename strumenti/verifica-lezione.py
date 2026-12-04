@@ -23,6 +23,7 @@ CAMPI = {  # nome -> (tipo, obbligatorio)
     'titolo': (str, True), 'descrizione': (str, True), 'materia': (str, True), 'autore': (str, True), 'codiceAutore': (str, True),
     'classe': (str, True), 'durataMinuti': (int, True), 'versione': (str, True), 'licenza': (str, True), 'stato': (str, True),
     'richiedente': ((str, type(None)), False), 'revisione': ((dict, type(None)), False), 'note': ((str, type(None)), False),
+    'sezioni': (list, False),   # modalita' classe: [{id, nome, passi?}], vedi progetto/06-modalita-classe.md
 }
 errori, avvisi = [], []
 def errore(dove, msg): errori.append(f'ERRORE  {dove}: {msg}')

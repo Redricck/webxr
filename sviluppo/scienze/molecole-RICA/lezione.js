@@ -2,7 +2,7 @@
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). La simulazione e' in molecole.js, i dati in elementi.json e molecole.json.
 import { PannelloTesto } from 'comune/pannello.js';
 
-let modulo = null;
+let modulo = null, apriMolecola = null;
 const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0);
 
 export default {
@@ -43,6 +43,7 @@ export default {
       modulo.avvia(null, undefined, formula);
     }
 
+    apriMolecola = apri;
     ctx.interazione = {
       afferrabili: () => modulo.afferrabili,
       alAfferra: (o) => modulo.alAfferra(o),
@@ -57,5 +58,9 @@ export default {
 
   aggiorna() { modulo?.aggiorna(); },
 
-  chiudi() { modulo?.pulisci(); modulo = null; },
+  // Modalita' classe (comune/classe.js): sezione = molecola da costruire (formula, es. H2O)
+  statoClasse() { return modulo && !modulo.sfida ? { sezione: modulo.obiettivo ?? null, passo: null, totale: null } : null; },
+  vaiClasse({ sezione }) { if (modulo && apriMolecola && sezione && (modulo.sfida || modulo.obiettivo !== sezione)) apriMolecola(sezione); },
+
+  chiudi() { modulo?.pulisci(); modulo = null; apriMolecola = null; },
 };

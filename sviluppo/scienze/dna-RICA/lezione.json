@@ -11,5 +11,15 @@
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Testi scritti con Claude: da far controllare a un insegnante prima dell'approvazione. v1.1 (2026-12-04): banco a misura di seduto."
+  "note": "Testi scritti con Claude: da far controllare a un insegnante prima dell'approvazione. v1.1 (2026-12-04): banco a misura di seduto.",
+  "sezioni": [
+    {
+      "id": "replicazione",
+      "nome": "Replicazione"
+    },
+    {
+      "id": "trascrizione",
+      "nome": "Trascrizione in RNA"
+    }
+  ]
 }
