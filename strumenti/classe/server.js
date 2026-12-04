@@ -4,7 +4,7 @@
 // Nessun dato personale: si scambiano solo codice classe, nome del visore ("Visore 1"), lezione e passo.
 //
 // Avvio (vedi progetto/06-modalita-classe.md):
-//   node strumenti/classe/server.js                      -> http://localhost:8080  (provare sul PC, oppure col visore via adb reverse)
+//   node strumenti/classe/server.js                      -> http://localhost:8765  (provare sul PC, oppure col visore via adb reverse)
 //   node strumenti/classe/server.js --porta 8443 --cert cert.pem --key chiave.pem   -> HTTPS (certificato locale, es. mkcert)
 // Opzioni: --codice 1234 (codice della classe iniziale)  --chiave segreta (chiave del docente)  --radice <cartella del sito>
 // Su un servizio online le stesse cose si danno con le variabili d'ambiente PORT, CODICE, CHIAVE (il servizio mette l'HTTPS).
@@ -18,7 +18,7 @@ const crypto = require('crypto');
 
 // ---------------------------------------------------------------- opzioni
 const arg = (nome, def) => { const i = process.argv.indexOf('--' + nome); return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : def; };
-const PORTA = parseInt(arg('porta', process.env.PORT || '8080'), 10);
+const PORTA = parseInt(arg('porta', process.env.PORT || '8765'), 10);
 const RADICE = path.resolve(arg('radice', path.join(__dirname, '..', '..')));
 const CERT = arg('cert', null), CHIAVE_TLS = arg('key', null);
 const CHIAVE_DOCENTE = arg('chiave', process.env.CHIAVE || crypto.randomBytes(4).toString('hex'));   // la chiave del docente: senza, nessuno puo' comandare i visori

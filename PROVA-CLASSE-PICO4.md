@@ -17,11 +17,11 @@ Accendere il server (ogni volta; finestra PowerShell aperta finché dura la lezi
 cd C:\Users\Samsung\webXR\repo-classe
 node strumenti\classe\server.js --codice 1234 --chiave scuola
 ```
-Scrive gli indirizzi. **Codice classe** 1234 (lo dà il docente agli studenti), **chiave** `scuola` (solo del docente). Se la porta 8080 è occupata: `--porta 8081` (e cambia il numero ovunque sotto).
+Scrive gli indirizzi. **Codice classe** 1234 (lo dà il docente agli studenti), **chiave** `scuola` (solo del docente). Se la porta 8765 è occupata (sul PC di Riccardo la 8080 è già usata da Docker e da WSL, per questo la 8765): `--porta 8081` (e cambia il numero ovunque sotto).
 
 ## 2. Sul PC (o tablet): la pagina del docente
-Apri nel browser del PC: `http://localhost:8080/docente.html?chiave=scuola&classe=1234`
-(da un tablet sulla stessa Wi-Fi: `http://<indirizzo del PC>:8080/docente.html?chiave=scuola&classe=1234`; l'indirizzo del PC lo scrive il server. Questa pagina non ha bisogno di HTTPS.)
+Apri nel browser del PC: `http://localhost:8765/docente.html?chiave=scuola&classe=1234`
+(da un tablet sulla stessa Wi-Fi: `http://<indirizzo del PC>:8765/docente.html?chiave=scuola&classe=1234`; l'indirizzo del PC lo scrive il server. Questa pagina non ha bisogno di HTTPS.)
 Qui scegli lezione, esperimento e passo, metti in pausa, mandi un messaggio e vedi per ogni visore: collegato sì/no, lezione, esperimento, passo, in VR o no, «allineato / fuori posizione». «Porta qui» riporta un solo visore, «Porta tutti qui» tutti. «Vedi» apre sul PC la stessa lezione nel punto e con lo sguardo di quel visore (non è un video).
 
 ## 3. Sul visore, strada A: cavo USB (nessun certificato, nessun internet)
@@ -30,17 +30,17 @@ Qui scegli lezione, esperimento e passo, metti in pausa, mandi un messaggio e ve
 ```
 cd C:\Users\Samsung\platform-tools
 .\adb devices
-.\adb reverse tcp:8080 tcp:8080
+.\adb reverse tcp:8765 tcp:8765
 ```
 (`adb devices` deve elencare il visore con `device`. Il comando `reverse` va rifatto se scolleghi il cavo.)
-3. Nel **Browser** del Pico apri: `http://localhost:8080/index.html?classe=1234`
+3. Nel **Browser** del Pico apri: `http://localhost:8765/index.html?classe=1234`
 4. Premi **Entra in VR**. Il visore mostra «In attesa del docente…».
 
 ## 3 bis. Sul visore, strada B: Wi-Fi con tunnel (serve internet, nessun cavo)
 Un tunnel Cloudflare dà al PC un indirizzo HTTPS pubblico temporaneo (nessun account).
 ```
 winget install --id Cloudflare.cloudflared
-cloudflared tunnel --url http://localhost:8080
+cloudflared tunnel --url http://localhost:8765
 ```
 (Il secondo comando, a server già acceso, in un'altra finestra PowerShell.) Stampa un indirizzo `https://…trycloudflare.com`. Sul visore apri `https://…trycloudflare.com/index.html?classe=1234`. L'indirizzo cambia a ogni avvio e vale finché il comando gira; chi lo conosce può aprire le pagine e, con il codice, entrare nella classe, ma **comandare** serve la chiave. **Da verificare**: la documentazione del tunnel rapido che ho letto non nomina i WebSocket (Cloudflare in generale li supporta); se i visori restano «in attesa» e il docente non li vede, è questo il sospetto: usa la strada A.
 
