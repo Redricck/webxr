@@ -199,7 +199,7 @@ def busto_violino(scala):
     p = Parte()
     giacca(p); collo(p, rot)
     st.disegna(p, mentoniera=True)
-    polso = mano_sinistra(p, st, 0.447 if scala == 1 else 0.425, -1)
+    polso = mano_sinistra(p, st, 0.447 if scala == 1 else 0.425, 1)   # lato +1: mano sinistra vera (con -1 usciva speculare)
     braccio(p, SPALLA_SX, V(0.262, -0.205, 0.845), polso)
     return p, rot
 
