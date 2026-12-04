@@ -2,6 +2,7 @@
 // un bancone con qualche vetreria e una lavagna. Pochissimi oggetti (circa 30) e nessuna texture
 // pesante: adatto al visore. Nessun elemento e' "premibile" o afferrabile.
 import * as THREE from 'three';
+import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 
 /** Piastrelle a scacchi disegnate su un canvas piccolo (si ripetono sul pavimento). */
 function texturaPiastrelle() {
@@ -53,6 +54,8 @@ export function creaLaboratorio() {
   const zoc = new THREE.Mesh(new THREE.BoxGeometry(7, 0.12, 0.04), mat(0x44505c));
   zoc.position.set(0, 0.06, -4.98); g.add(zoc);
 
+  const daSostituire = [];   // elementi disegnati in codice che il modello di Blender (laboratorio-arredi.glb) sostituisce quando si carica
+  const n0 = g.children.length;
   // Bancone da laboratorio lungo la parete di fondo: base chiara + piano in legno
   const base = new THREE.Mesh(new THREE.BoxGeometry(5, 0.85, 0.7), mat(0x7f8b97));
   base.position.set(0, 0.425, -4.6); g.add(base);
@@ -78,6 +81,7 @@ export function creaLaboratorio() {
     t.position.set(1.9 + i * 0.05, 0.97, -4.45); g.add(t);
   }
 
+  daSostituire.push(...g.children.slice(n0));
   // Lavagna sulla parete di fondo, sopra il bancone (la tavola periodica sta piu' avanti, non la copre)
   const cornice = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 0.04), mat(0x44505c));
   cornice.position.set(0, 2.1, -4.97); g.add(cornice);
@@ -102,9 +106,18 @@ export function creaLaboratorio() {
   bordoT.rotation.x = -Math.PI / 2; bordoT.position.set(0, 0.006, -0.6); g.add(bordoT);
 
   // Armadietti lungo la parete sinistra
+  const n1 = g.children.length;
   for (let i = 0; i < 3; i++) {
     const a = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.8, 0.9), mat(0x6f8fb0));
     a.position.set(-3.2, 0.9, -3.2 + i * 1.0); g.add(a);
   }
+  daSostituire.push(...g.children.slice(n1));
+
+  // Arredi fatti in Blender (bancone con lavello, pensili, mensole con vetreria, microscopio, bilancia, armadi, estintore).
+  // Se il file manca o non si carica resta la stanza disegnata in codice: la lezione non si blocca mai.
+  new GLTFLoader().loadAsync(new URL('./modelli/laboratorio-arredi.glb', import.meta.url).href).then((gltf) => {
+    daSostituire.forEach((o) => { o.visible = false; });
+    g.add(gltf.scene);
+  }).catch((e) => console.warn('laboratorio-arredi.glb non caricato, uso gli arredi semplici:', e.message || e));
   return g;
 }

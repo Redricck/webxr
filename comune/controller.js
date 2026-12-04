@@ -146,6 +146,7 @@ export class GestoreControllerXR {
     }
     // 5) Altrimenti oggetto piccolo singolo
     if (!piccolo) return;
+    piccolo.userData.genitoreOriginale = piccolo.parent;   // al rilascio torna li' (la lezione puo' essere spostata/scalata: non va rimesso nella scena)
     c.attach(piccolo); // attach conserva la posizione nel mondo
     c.userData.tenuto = piccolo;
     // Presa a distanza (col raggio): l'oggetto viene "tirato" davanti alla mano, cosi' si muove con precisione
@@ -184,7 +185,8 @@ export class GestoreControllerXR {
       if (b.fine) b.fine();
       return;
     }
-    this.scena.attach(oggetto);
+    const origine = oggetto.userData.genitoreOriginale;
+    (origine && origine.parent ? origine : this.scena).attach(oggetto);   // attach conserva posizione, rotazione e scala nel mondo
     this.onRilascia(oggetto);
   }
 
@@ -419,7 +421,7 @@ export class ControlliDesktop {
       // Il trascinamento avviene su un piano parallelo allo schermo passante per il punto colpito.
       const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
       this.piano.setFromNormalAndCoplanarPoint(dir, colpi[0].point);
-      this.scarto.copy(o.position).sub(colpi[0].point);
+      this.scarto.copy(o.getWorldPosition(new THREE.Vector3())).sub(colpi[0].point);   // scarto in coordinate del mondo (il genitore puo' essere scalato)
     }
   }
 
@@ -428,7 +430,10 @@ export class ControlliDesktop {
     if (this.tenuto) {
       this.raycaster.setFromCamera(this._punto(e), this.camera);
       const p = new THREE.Vector3();
-      if (this.raycaster.ray.intersectPlane(this.piano, p)) this.tenuto.position.copy(p.add(this.scarto));
+      if (this.raycaster.ray.intersectPlane(this.piano, p)) {
+        p.add(this.scarto);
+        this.tenuto.position.copy(this.tenuto.parent ? this.tenuto.parent.worldToLocal(p) : p);   // dal mondo alle coordinate del genitore
+      }
     } else {
       this.azimut -= (e.clientX - this.ultimo.x) * 0.006;
       this.elevazione = THREE.MathUtils.clamp(this.elevazione + (e.clientY - this.ultimo.y) * 0.006, -1.2, 1.3);

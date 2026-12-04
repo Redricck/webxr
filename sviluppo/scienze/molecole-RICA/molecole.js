@@ -132,7 +132,7 @@ export class ModuloMolecole {
     if (!atomo) return null;
     const molecola = this.molecolaDi(atomo);
     if (molecola.length < 2) return null;
-    const centro = molecola.reduce((s, a) => s.add(a.getWorldPosition(new THREE.Vector3())), new THREE.Vector3()).divideScalar(molecola.length);
+    const centro = this.scena.worldToLocal(molecola.reduce((s, a) => s.add(a.getWorldPosition(new THREE.Vector3())), new THREE.Vector3()).divideScalar(molecola.length));   // coordinate della lezione (il gruppo e' spostato sul banco)
     const tenuta = new THREE.Group();
     tenuta.position.copy(centro);
     this.scena.add(tenuta);
@@ -183,8 +183,8 @@ export class ModuloMolecole {
   aggiorna() {
     const su = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
     for (const l of this.legami) {
-      const pa = l.a.getWorldPosition(new THREE.Vector3());
-      const pb = l.b.getWorldPosition(new THREE.Vector3());
+      const pa = this.scena.worldToLocal(l.a.getWorldPosition(new THREE.Vector3()));   // gli atomi in mano al controller sono nel mondo: si riporta tutto nelle coordinate della lezione
+      const pb = this.scena.worldToLocal(l.b.getWorldPosition(new THREE.Vector3()));
       d.subVectors(pb, pa);
       const lung = d.length() || 0.001;
       l.gruppo.position.copy(pa).addScaledVector(d, 0.5);

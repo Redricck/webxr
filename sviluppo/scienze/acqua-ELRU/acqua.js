@@ -154,7 +154,7 @@ export class ModuloAcqua {
   async caricaModelli() {
     this.modelli = {};
     const caricatore = new GLTFLoader();
-    await Promise.all(['insetto', 'contagocce', 'flacone', 'manopola', 'brocca', 'spugna', 'graffetta', 'moneta', 'zolletta'].map(async (nome) => {
+    await Promise.all(['insetto', 'contagocce', 'flacone', 'manopola', 'brocca', 'spugna', 'graffetta', 'moneta', 'zolletta', 'tubo', 'vaschetta'].map(async (nome) => {
       try { this.modelli[nome] = (await caricatore.loadAsync(new URL(`modelli/${nome}.glb`, import.meta.url).href)).scene; }
       catch (e) { console.warn('Modello 3D non caricato (uso il disegno semplice):', nome, e?.message || e); }
     }));
@@ -387,8 +387,12 @@ export class ModuloAcqua {
 
   /** Vaschetta d'acqua: vetro + acqua. centro = centro della superficie dell'acqua. */
   _vaschetta(centro, lx, lz, prof) {
-    const vetro = new THREE.Mesh(new THREE.BoxGeometry(lx, prof + 0.03, lz), this.matVetro);
-    vetro.position.set(centro.x, centro.y - prof / 2 + 0.015, centro.z); this.radice.add(vetro);
+    // Vetro: modello di Blender (vaschetta.glb, 1x1x1 con base al centro) scalato; se manca, scatola semplice
+    const mv = this._modello('vetro_vaschetta') || this._modello('vaschetta');
+    let vetro;
+    if (mv) { vetro = mv; vetro.scale.set(lx, prof + 0.03, lz); vetro.position.set(centro.x, centro.y - prof - 0.0, centro.z); }
+    else { vetro = new THREE.Mesh(new THREE.BoxGeometry(lx, prof + 0.03, lz), this.matVetro); vetro.position.set(centro.x, centro.y - prof / 2 + 0.015, centro.z); }
+    this.radice.add(vetro);
     const acqua = new THREE.Mesh(new THREE.BoxGeometry(lx - 0.006, prof, lz - 0.006), this.matAcqua);
     acqua.position.set(centro.x, centro.y - prof / 2, centro.z); this.radice.add(acqua);
     const supporto = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.04, 0.02, lz + 0.04), new THREE.MeshStandardMaterial({ color: 0x5d6b80, roughness: 0.8 }));
@@ -399,8 +403,13 @@ export class ModuloAcqua {
   /** Tubo di vetro (origine alla base) con colonna d'acqua e menisco concavo. Restituisce { g, colonna, menisco, r, lung }. */
   _tubo(r, lung) {
     const g = new THREE.Group();
-    const vetro = new THREE.Mesh(this.geoCil, this.matVetro); vetro.scale.set(r, lung, r); vetro.position.y = lung / 2; g.add(vetro);
-    const bordo = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0015, 6, 20), this.matVetro); bordo.rotation.x = Math.PI / 2; bordo.position.y = lung; g.add(bordo);
+    // Vetro: modello di Blender (tubo.glb, raggio 1 e altezza 1, base nell'origine) scalato; se manca, cilindro semplice
+    const mt = this._modello('tubo');
+    if (mt) { mt.scale.set(r, lung, r); g.add(mt); }
+    else {
+      const vetro = new THREE.Mesh(this.geoCil, this.matVetro); vetro.scale.set(r, lung, r); vetro.position.y = lung / 2; g.add(vetro);
+      const bordo = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0015, 6, 20), this.matVetro); bordo.rotation.x = Math.PI / 2; bordo.position.y = lung; g.add(bordo);
+    }
     const colonna = new THREE.Mesh(this.geoCilPieno, this.matAcqua); colonna.scale.set(r * 0.92, 0.001, r * 0.92); g.add(colonna);
     const menisco = new THREE.Mesh(this.geoMenisco, this.matMenisco); menisco.scale.set(r * 0.92, r * 0.92, r * 0.92); g.add(menisco);
     const t = { g, colonna, menisco, r, lung, livello: 0 };
@@ -1247,9 +1256,9 @@ export class ModuloAcqua {
     // Temperatura dal pomello tenuto in mano (solo dopo la previsione)
     const p = this.par;
     const lv = this.leva;
-    if (lv?.tenuta) this._impostaLegami(lv.g.getWorldPosition(new THREE.Vector3()).x > lv.b.xc);   // oltre la meta' del binario scatta SÌ/NO
+    if (lv?.tenuta) this._impostaLegami(this._pos(lv.g).x > lv.b.xc);   // oltre la meta' del binario scatta SÌ/NO
     if (p && p.pomello.userData.tenuto) {
-      const b = p.binario, x = p.pomello.getWorldPosition(new THREE.Vector3()).x;
+      const b = p.binario, x = this._pos(p.pomello).x;
       const T = Math.round(THREE.MathUtils.clamp(T_MIN + (x - (b.xc - b.L / 2)) / b.L * (T_MAX - T_MIN), T_MIN, T_MAX) / 5) * 5;
       if (T !== p.T) { p.T = T; this._aggiornaTemperatura(); if (T % 20 === 0) this.vibra?.(p.pomello, 0.1, 15); }
     }

@@ -74,7 +74,7 @@ const pulsantiVisibili = (page) => page.evaluate(() => {
     if (!o.userData || typeof o.userData.azione !== 'function') return;
     let vis = true; for (let n = o; n; n = n.parent) if (!n.visible) { vis = false; break; }
     if (!vis) return;
-    o.getWorldPosition(v); out.push({ x: v.x, y: v.y, z: v.z, disattivo: !!o.userData.disattivo });
+    o.getWorldPosition(v); out.push({ x: v.x, y: v.y, z: v.z, disattivo: !!o.userData.disattivo, barra: !!o.userData.barra });
   });
   return out.sort((a, b) => b.y - a.y);
 });
@@ -163,8 +163,8 @@ async function entraInVR(page) {
       if (dentro) {
         await pausa(1500);
         const bott = await pulsantiVisibili(page);
-        // preme in sequenza fino a 3 pulsanti della lezione (non quelli della barra fissa Ricentra/Menu, che stanno a z=-0.5)
-        const lez = bott.filter((b) => Math.abs(b.z + 0.5) > 0.01 && !b.disattivo).slice(0, 3);   // esclude Ricentra/Menu (z = -0.5)
+        // preme in sequenza fino a 3 pulsanti della lezione (non quelli della barra fissa Ricentra/Menu/rotellina: userData.barra)
+        const lez = bott.filter((b) => !b.barra && !b.disattivo).slice(0, 3);   // esclude la barra fissa (Ricentra, Menu, rotellina)
         for (const b of lez) await puntaEPremi(page, [b.x, b.y, b.z]);
         // presa laterale su un punto della scena (afferra un blocco, se c'e')
         await puntaEPremi(page, [0, 1.3, -0.9], 'squeeze');

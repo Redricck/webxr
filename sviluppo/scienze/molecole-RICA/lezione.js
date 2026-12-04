@@ -8,29 +8,32 @@ const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 
 export default {
   async avvia(ctx) {
     const { THREE, gruppo } = ctx;
+    // Banco da laboratorio: gli atomi (scritti per stare a 70 cm) si portano a distanza di braccio, appena sopra il piano; stessa scala
+    await ctx.banco({ scala: 1, pivot: [0, 1.2, -0.7], centro: [0, 1.46, -0.48] });
     const { ModuloMolecole } = await ctx.importa('./molecole.js');
     const elementi = await ctx.leggiJson('elementi.json');
     const note = await ctx.leggiJson('molecole.json');
 
     // Pannello del riscontro (davanti e sopra gli atomi). Il modulo usa il gruppo della lezione come "scena".
     const pannello = new PannelloTesto(1.0, 0.5, 1280);
-    pannello.mesh.position.set(0, 1.8, -1.0);
-    gruppo.add(pannello.mesh);
+    ctx.ambiente.add(pannello.mesh);   // in alto a sinistra, girato verso lo studente: non copre il banco
+    pannello.mesh.position.set(-0.34, 1.96, -0.9); pannello.mesh.scale.setScalar(0.9); pannello.mesh.lookAt(0, 1.8, 0);
     modulo = new ModuloMolecole(gruppo, elementi, note, pannello);
     modulo.suoni = ctx.audio;
 
     // Pulsanti: una scelta di molecole su due file, Ricomincia, Sfida (Ricentra, Menu e rotellina sono nella barra della piattaforma)
-    const inclina = -0.6, bottoni = {};
+    // Pulsanti in una griglia a destra del banco (2 colonne), girati verso gli occhi: non coprono gli atomi
+    const bottoni = {};
+    const cella = (b, i) => { b.mesh.position.set(0.5 + (i % 2) * 0.2, 1.98 - Math.floor(i / 2) * 0.085, -0.84); b.mesh.lookAt(0, 1.8, 0); return b; };
     Object.keys(note).filter((k) => !k.startsWith('_')).forEach((formula, i) => {
-      const riga = i < 5 ? 0 : 1, col = i % 5;   // due file di 5 pulsanti
-      bottoni[formula] = ctx.pulsante(formula.replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[c]), 0.18, 0.12,
-        new THREE.Vector3(-0.55 + col * 0.2, 0.85 + riga * 0.14, -0.55 - riga * 0.05), () => apri(formula), gruppo, inclina);
+      bottoni[formula] = cella(ctx.pulsante(formula.replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[c]), 0.19, 0.078, new THREE.Vector3(), () => apri(formula), ctx.ambiente), i);
     });
-    ctx.pulsante('Ricomincia', 0.28, 0.12, new THREE.Vector3(0.5, 0.85, -0.55), () => modulo.avvia(null), gruppo, inclina);
-    const btnSfida = ctx.pulsante('Sfida', 0.24, 0.12, new THREE.Vector3(0.52, 0.99, -0.6), () => {
+    const nF = Object.keys(bottoni).length;
+    cella(ctx.pulsante('Ricomincia', 0.19, 0.078, new THREE.Vector3(), () => modulo.avvia(null), ctx.ambiente), nF);
+    const btnSfida = cella(ctx.pulsante('Sfida', 0.19, 0.078, new THREE.Vector3(), () => {
       if (modulo.sfida) { modulo.fermaSfida(); btnSfida.imposta('normale', 'Sfida'); }
       else { modulo.avviaSfida(5); btnSfida.imposta('selezionato', 'Sfida: esci'); for (const b of Object.values(bottoni)) b.imposta('normale'); }
-    }, gruppo, inclina);
+    }, ctx.ambiente), nF + 1);
     modulo.alFineSfida = (punti, max) => { ctx.registraStelle(stelleDa(punti, max)); btnSfida.imposta('normale', 'Sfida'); };
 
     function apri(formula) {
@@ -46,7 +49,7 @@ export default {
       schede: [pannello.mesh],
       blocco: (colpito) => modulo.blocco(colpito),   // la molecola intera si prende con la presa laterale
     };
-    ctx.vista(new THREE.Vector3(0, 1.3, -0.7), 1.35, 0, 0.23);
+    ctx.vista(new THREE.Vector3(0, 1.5, -0.5), 1.0, 0, 0.4);   // vista desktop: sul banco
     ctx.guida('<b>Costruisci la molecola.</b> Trascina un atomo e avvicinalo a un altro per legarli; trascina lo sfondo per ruotare, rotella per lo zoom. Visore: grilletto o presa per afferrare.');
     apri('H2O');
   },

@@ -17,6 +17,8 @@ import { Audio } from './audio.js';
 import { Impostazioni } from './impostazioni.js';
 import { Pulsante3D, premi } from './menu.js';
 import { creaLaboratorio } from './laboratorio.js';
+import { BANCO, creaBancoSemplice, caricaBanco } from './banco.js';
+import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 
 const AUTORE_PIATTAFORMA = 'Riccardo Callà';
 
@@ -176,8 +178,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   // BARRA FISSA nelle lezioni: Ricentra, Menu, rotellina (le lezioni non devono rifarli)
   // =====================================================================================
   const barra = new THREE.Group(); scena.add(barra); barra.visible = false;
-  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.7, -0.5), () => controller.richiediRicentra(), barra, -0.6);
-  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => tornaAlMenu(), barra, -0.6);
+  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.7, -0.5), () => controller.richiediRicentra(), barra, -0.6).mesh.userData.barra = true;   // userData.barra: i test automatici non li premono
+  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => tornaAlMenu(), barra, -0.6).mesh.userData.barra = true;
 
   // =====================================================================================
   // IMPOSTAZIONI (rotellina): audio, volumi, posizione, distanza, altezza, input
@@ -284,7 +286,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     return r;
   }
   document.getElementById('impostazioni')?.addEventListener('click', apriImpostazioni);
-  aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.7, -0.5), -0.6);
+  aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.7, -0.5), -0.6).mesh.userData.barra = true;
 
   // =====================================================================================
   // LEZIONE IN CORSO
@@ -296,9 +298,10 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   /** Il "contesto": tutto quello che una lezione puo' usare. Una lezione non crea mai renderer, controller o impostazioni. */
   function creaContesto(l) {
     const gruppo = new THREE.Group(); scena.add(gruppo);
+    const ambiente = new THREE.Group(); scena.add(ambiente);   // oggetti della lezione a scala reale e fuori dal gruppo (banco, pannelli, pulsanti): si tolgono a fine lezione
     const bottoni = [];
     const ctx = {
-      THREE, scena, gruppo, audio, meta: l.meta, versionePiattaforma: versione,
+      THREE, scena, gruppo, ambiente, audio, meta: l.meta, versionePiattaforma: versione,
       /** Importa un altro file della lezione (es. `await ctx.importa('./molecole.js')`): aggiunge ?v= per evitare la cache vecchia. */
       importa: (rel) => import(new URL(rel, l.base).href + `?v=${versione}`),
       /** Legge un JSON della cartella della lezione (es. `await ctx.leggiJson('dati.json')`). */
@@ -313,6 +316,22 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
       registraStelle: (n) => { salvaProgresso(idLezione(l), n); aggiornaMenu(); },
       vibra: (o, intensita, ms) => controller.vibraOggetto(o, intensita, ms),
       ricentra: () => controller.richiediRicentra(),
+      /**
+       * Mette la lezione su un BANCO da laboratorio, a distanza di braccio (vedi comune/banco.js). Le coordinate scritte nella lezione restano valide:
+       * il gruppo della lezione viene rimpicciolito di `scala` attorno a `pivot` (punto della lezione, es. il centro della base degli oggetti)
+       * e il pivot viene portato in `centro` (sul piano del banco). Gli oggetti che devono restare a scala reale e fuori dagli esperimenti
+       * (pannelli di testo, pulsanti di scelta) si mettono in `ctx.ambiente` con coordinate del mondo: usare `aMondo` per convertire.
+       * La barra Ricentra/Menu/rotellina si sposta sul bordo destro del banco. E' asincrona (carica il modello): `const b = await ctx.banco({...})`. Restituisce { scala, aMondo(x,y,z), BANCO }.
+       */
+      banco: async ({ scala = 0.65, pivot = [0, 1.02, -0.8], centro = [0, BANCO.y + 0.004, -0.62] } = {}) => {
+        const pv = new THREE.Vector3(...pivot), c = new THREE.Vector3(...centro);
+        gruppo.scale.setScalar(scala); gruppo.position.copy(c).addScaledVector(pv, -scala);
+        banco3D ??= caricaBanco(new GLTFLoader(), new URL(`./modelli/banco.glb?v=${versione}`, import.meta.url).href);   // modello di Blender, caricato una volta sola
+        ambiente.add((await banco3D).clone(true));
+        barra.position.set(-0.3, 0.67, 0.2);   // la barra (Ricentra, Menu, rotellina) sta sul bordo destro del banco, inclinata verso gli occhi
+        const aMondo = (x, y, z) => new THREE.Vector3(x, y, z).sub(pv).multiplyScalar(scala).add(c);
+        return { scala, aMondo, BANCO };
+      },
       /** Mostra/nasconde la stanza di laboratorio (una lezione con un suo ambiente, es. un teatro, la nasconde; a fine lezione torna visibile). */
       mostraLaboratorio: (si) => { laboratorio.visible = !!si; },
       /** I due controller del visore (oggetti della scena: posizione e direzione servono per gesti liberi, es. dirigere con la bacchetta). */
@@ -330,13 +349,15 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
        */
       interazione: {},
     };
-    return { ctx, gruppo, bottoni };
+    return { ctx, gruppo, bottoni, ambiente };
   }
+
+  let banco3D = null;   // promessa del banco (vedi ctx.banco)
 
   async function avviaLezione(l) {
     chiudiLezione();
-    const { ctx, gruppo, bottoni } = creaContesto(l);
-    const lez = { l, meta: l.meta, modulo: null, gruppo, bottoni, ctx, iniziali: [] };
+    const { ctx, gruppo, bottoni, ambiente } = creaContesto(l);
+    const lez = { l, meta: l.meta, modulo: null, gruppo, ambiente, bottoni, ctx, iniziali: [] };
     lezioneAttiva = lez;
     gruppoMenu.visible = false; barra.visible = true;
     guida(`<b>${l.meta.titolo}.</b> Caricamento...`);
@@ -357,7 +378,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     const lez = lezioneAttiva; if (!lez) return;
     lezioneAttiva = null;
     try { lez.modulo?.chiudi?.(); } catch (e) { console.warn('chiudi:', e); }
-    scena.remove(lez.gruppo);
+    scena.remove(lez.gruppo); scena.remove(lez.ambiente);
+    barra.position.set(0, 0, 0);   // la barra torna al suo posto (la lezione col banco l'aveva spostata)
     laboratorio.visible = true;   // la stanza torna per le altre lezioni e per il menu
     controller?.rilasciaTutto();
   }
