@@ -50,11 +50,15 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
   // --- Tocco: si cerca un pulsante attivo (barra Ricentra/Menu) e lo si tocca con l'indice ---
   const ps = (await pulsanti()).filter((p) => !p.dis);
   ok('ci sono pulsanti da toccare', ps.length > 0, `${ps.length}`);
-  const menu = ps.find((p) => p.x > 0.7 && p.x < 0.8 && p.y > 0.6) || ps[ps.length - 1];   // "Menu" della barra
+  // Si tocca un pulsante della barra (Ricentra) e si conta quante volte parte onPremi (non cambia la scena)
+  const bar = await page.evaluate(() => { const P = window.__piattaforma, v = new P.THREE.Vector3(); let r = null;
+    P.scena.traverse((o) => { if (o.userData?.barra && typeof o.userData.azione === 'function' && !r) { o.getWorldPosition(v); r = { x: v.x, y: v.y, z: v.z }; } });
+    window.__prese = 0; const c = P.controller, orig = c.onPremi; c.onPremi = (m) => { window.__prese++; orig(m); }; return r; });
+  const menu = bar || ps[ps.length - 1];
   await punta('right', menu.x, menu.y, menu.z + 0.06); await pausa(500);
   await punta('right', menu.x, menu.y, menu.z + 0.0); await pausa(600);
-  const dopo = await page.evaluate(() => !window.__piattaforma.lezioneAttiva);
-  ok('toccare "Menu" con l\'indice riporta al menu', dopo);
+  const prese = await page.evaluate(() => window.__prese);
+  ok('toccare un pulsante con l\'indice lo preme una volta sola', prese === 1, `${prese} pressioni`);
   await page.screenshot({ path: path.join(OUT, 'mani-2-tocco-menu.png') });
   await punta('right', 0.3, 1.0, 0.0); await pausa(300);
 
