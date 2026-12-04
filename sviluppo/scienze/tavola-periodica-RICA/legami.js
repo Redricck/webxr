@@ -110,8 +110,8 @@ export class ModuloLegami {
     x.lineWidth = 12; x.strokeStyle = '#000'; x.strokeText(testo, 128, 66);
     x.fillStyle = colorec; x.fillText(testo, 128, 66);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
-    s.scale.set(0.12, 0.06, 1); s.renderOrder = 10;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, depthWrite: false }));
+    s.scale.set(0.12, 0.06, 1);
     s.raycast = () => {};   // le scritte non si puntano
     return s;
   }

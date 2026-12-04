@@ -362,8 +362,8 @@ export class ModuloAcqua {
     x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeText(testo, 256, 58);
     x.fillStyle = colore; x.fillText(testo, 256, 58);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
-    s.scale.set(larghezza, larghezza * 112 / 512, 1); s.renderOrder = 10; s.raycast = () => {};
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, depthWrite: false }));
+    s.scale.set(larghezza, larghezza * 112 / 512, 1); s.raycast = () => {};
     return s;
   }
   _scritta(testo, pos, colore, larghezza) { const s = this._etichetta(testo, colore, larghezza * 1.35); s.position.copy(pos); this.radice.add(s); return s; }
