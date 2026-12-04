@@ -25,8 +25,11 @@ export class Esecuzione {
     this.voci = brano.voci.map((v) => ({ sezione: v.sezione, note: [...v.note].sort((a, b) => a[1] - b[1]), idx: 0 }));
     this.coroni = brano.coroni || [];
     this.lunghezza = brano.lunghezzaBattiti;
+    this.legati = brano.legati || {};     // es. { contrabbassi: 'violoncelli' }: chiamare i violoncelli chiama anche i contrabbassi
+    this.guida = brano.tempi || null;     // tempo scritto sullo spartito: [[battuta, bpm], ...] con interpolazione lineare
     this.anticipo = 0.12;                 // quanti secondi prima si programma una nota (serve all'audio per partire puntuale)
-    this.puntiMax = this.lunghezza * 140 + 200;
+    this.anticipoEntrata = 1.6;           // la mano chiama la sezione fino a 1,6 battute PRIMA dell'attacco (dopo, e' tardi)
+    this.puntiMax = this.lunghezza * (140 + (this.guida ? 20 : 0)) + 200 + (brano.entrate || []).length * 60;
     this.azzera();
   }
 
@@ -43,7 +46,38 @@ export class Esecuzione {
     this.nBattiti = 0;
     this.chiusura = null;                 // 'precisa' (stacco finale a tempo) | 'tardiva' | null
     this.stelle = 0;
+    this.entrate = (this.brano.entrate || []).map((e) => ({ ...e, stato: 'attesa' }));   // attesa | ok | mancata
+    this.nGuida = 0; this.nGuidaOk = 0; this.nDinOk = 0;
     for (const v of this.voci) v.idx = 0;
+  }
+
+  // ---------- Tempo scritto sullo spartito ----------
+  /** Tempo (battute al minuto) indicato dalla partitura alla posizione `pos`, oppure null se il brano non lo da'. */
+  tempoGuida(pos = this.pos) {
+    const g = this.guida;
+    if (!g || !g.length) return null;
+    if (pos <= g[0][0]) return g[0][1];
+    for (let i = 1; i < g.length; i++) {
+      if (pos <= g[i][0]) { const [x0, y0] = g[i - 1], [x1, y1] = g[i]; return x1 === x0 ? y1 : y0 + (y1 - y0) * (pos - x0) / (x1 - x0); }
+    }
+    return g[g.length - 1][1];
+  }
+
+  // ---------- Entrate: la mano chiama una sezione ----------
+  /** Le entrate vicine: da chiamare (stato 'attesa') entro la finestra. Serve alla lezione per mostrare i segnali. */
+  entrateVicine(pos = this.pos, orizzonte = 3.2) {
+    return this.entrate.filter((e) => e.stato === 'attesa' && e.battito - pos <= orizzonte && e.battito - pos > 0);
+  }
+
+  /** Il direttore indica una sezione con la mano. Restituisce l'entrata risolta (o null se non c'era nulla da chiamare). */
+  chiama(sezione) {
+    if (this.stato !== 'suona' && this.stato !== 'ferma' && this.stato !== 'corona') return null;
+    const bers = this.legati[sezione] || sezione;                         // i contrabbassi indicati valgono come i violoncelli
+    const e = this.entrate.find((x) => x.stato === 'attesa' && x.sezione === bers && x.battito - this.pos <= this.anticipoEntrata && x.battito - this.pos > 0);
+    if (!e) return null;
+    e.stato = 'ok'; this.punti += 60; this.sintonia = limita(this.sintonia + 0.08, 0, 1);
+    this.cb.evento('entrata', { ...e, esito: 'ok' });
+    return e;
   }
 
   // ---------- Dinamica richiesta dal brano ----------
@@ -126,12 +160,23 @@ export class Esecuzione {
     const bpm = Math.max(this.bpm, 20);
     for (const v of this.voci) {
       while (v.idx < v.note.length && v.note[v.idx][1] <= fino + EPS) {
-        const [nota, inizio, durata] = v.note[v.idx++];
+        const [nota, inizio, durata, gate = 0.96, vol] = v.note[v.idx++];
         if (inizio < this.pos - 1) continue;                                 // nota gia' passata (dopo un salto)
         const corona = this.coroni.find((c) => Math.abs(c.battito - inizio) < EPS);
         const ritardo = Math.max(0, (inizio - this.pos) * 60 / bpm);
-        const sec = corona ? corona.tenutaSec : Math.max(0.12, durata * 60 / bpm * 0.96);
-        this.cb.suona(v.sezione, nota, ritardo, sec, { corona: !!corona });
+        const sec = corona ? corona.tenutaSec : Math.max(0.1, durata * 60 / bpm * gate);
+        // Entrata non chiamata: la sezione attacca, ma piano e insicura per un paio di battute
+        let volume = vol ?? 1;
+        for (const e of this.entrate) {
+          if (e.sezione !== v.sezione && this.legati[v.sezione] !== e.sezione) continue;
+          if (inizio < e.battito - EPS || inizio >= e.battito + 2) continue;
+          if (e.stato === 'attesa') {
+            e.stato = 'mancata'; this.sintonia = limita(this.sintonia - 0.1, 0, 1);
+            this.cb.evento('entrata', { ...e, esito: 'mancata' });
+          }
+          if (e.stato === 'mancata') volume *= 0.45;
+        }
+        this.cb.suona(v.sezione, nota, ritardo, sec, { corona: !!corona, volume });
       }
     }
   }
@@ -167,16 +212,25 @@ export class Esecuzione {
       else if (dev < 0.35) { tempo = 'Incerto'; pt = 20; this.conteggi.incerto++; }
       else { tempo = 'Fuori tempo'; pt = 0; this.conteggi.fuori++; }
     }
+    // Tempo scritto sullo spartito (se il brano lo indica): quanto la bacchetta si avvicina ad esso
+    let guida = null;
+    const tg = this.tempoGuida();
+    if (tg && this.bpmObiettivo > 0) {
+      const r = this.bpmObiettivo / tg - 1;
+      this.nGuida++;
+      if (Math.abs(r) < 0.1) { guida = 'giusto'; pt += 20; this.nGuidaOk++; } else guida = r > 0 ? 'veloce' : 'lento';
+    }
     const rich = this.dinamicaRichiesta(), diff = b.dinamica - rich;
     let dinamica = 'Giusta', pd = 40;
     if (Math.abs(diff) >= 0.3) { dinamica = diff > 0 ? 'Troppo forte' : 'Troppo piano'; pd = 0; }
     else if (Math.abs(diff) >= 0.15) { dinamica = diff > 0 ? 'Un po\' forte' : 'Un po\' piano'; pd = 15; }
+    else this.nDinOk++;
     this.serie = serieOk ? this.serie + 1 : 0;
     this.serieMax = Math.max(this.serieMax, this.serie);
     this.punti += pt + pd;
     const voto = tempo === 'Perfetto' ? 1 : tempo === 'Buono' ? 0.7 : tempo === 'Incerto' || tempo === 'Ripartenza' ? 0.35 : 0;
     this.sintonia = limita(this.sintonia * 0.8 + (voto * 0.7 + (pd / 40) * 0.3) * 0.2, 0, 1);
-    this.giudizio = { tempo, dinamica, punti: pt + pd, richiesta: rich, tua: b.dinamica };
+    this.giudizio = { tempo, dinamica, guida, punti: pt + pd, richiesta: rich, tua: b.dinamica };
     this.cb.evento('giudizio', this.giudizio);
   }
 }

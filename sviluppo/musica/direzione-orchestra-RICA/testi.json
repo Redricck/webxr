@@ -1,18 +1,29 @@
 {
   "titolo": "Dirigi l'orchestra",
-  "brano": "Inno alla gioia · L. van Beethoven",
-  "pronto": "Tieni la bacchetta (il controller) e muovi la mano dall'alto verso il basso: il punto più basso del colpo è il battito. Colpi piccoli = suono piano, colpi grandi = suono forte. Prova ora, poi premi Inizia.",
-  "prontoDesktop": "Muovi il mouse su e giù, oppure premi la barra spaziatrice a tempo: ogni colpo è un battito. Prova ora, poi premi Inizia.",
+  "pronto": "Scegli il brano a sinistra. Muovi il controller come una bacchetta: il punto più basso del colpo è il battito; colpo piccolo = piano, grande = forte. Prova, poi premi Inizia.",
+  "prontoDesktop": "Scegli il brano a sinistra. Muovi il mouse su e giù, oppure premi la barra spaziatrice a tempo: ogni colpo è un battito. Prova, poi premi Inizia.",
   "attesa": "Dai due colpi di bacchetta: il secondo è l'attacco e dà il tempo!",
   "conta": "Ancora un colpo: sarà l'attacco!",
   "suona": "L'orchestra ti segue. Batti il tempo con colpi regolari.",
   "ferma": "Gli orchestrali ti aspettano: riprendi a battere!",
   "corona": "Corona! Il suono resta teso. Quando vuoi, dai un colpo secco per staccare.",
   "coronaFine": "Ultimo accordo, tenuto! Dai un colpo secco per chiudere il brano.",
-  "aiuto": "Il battito è il punto più basso del colpo. Il tempo (♩ = battiti al minuto) lo decidi tu: l'orchestra segue la tua mano. Il rombo giallo è la dinamica che chiede lo spartito: gesto più largo = più forte. Se smetti di battere, l'orchestra si ferma e ti aspetta.",
-  "fine": ["Da rifare", "Bravo!", "Molto bene!", "Maestro!"],
-  "fineDettaglio": "Premi Ricomincia per dirigere ancora.",
-  "guidaDesktop": "<b>Dirigi l'orchestra.</b> Muovi il mouse su e giù per battere il tempo (o premi la barra spaziatrice a tempo). Dai due colpi per l'attacco. Visore: muovi il controller come una bacchetta.",
-  "dinamiche": ["pp", "p", "mp", "mf", "f", "ff"],
-  "avvisoAudio": "Audio spento: attiva «Audio» nelle Impostazioni per sentire l'orchestra."
+  "aiuto": "Il battito è il punto più basso del colpo; il tempo lo decidi tu e l'orchestra segue la tua mano. Il rombo giallo è la dinamica dello spartito (gesto largo = forte). Quando compare una freccia dorata sopra una sezione, indicala col controller e premi il grilletto prima che attacchi (sul computer: il tasto col suo numero); se no entra piano. Se smetti di battere l'orchestra ti aspetta.",
+  "guidaDesktop": "<b>Dirigi l'orchestra.</b> Scegli il brano a sinistra. Muovi il mouse su e giù per battere il tempo (o premi la barra spaziatrice a tempo); dai due colpi per l'attacco. Quando una sezione sta per entrare, premi il tasto col suo numero (1-7). Visore: muovi il controller come una bacchetta e indica la sezione con il grilletto.",
+  "dinamiche": [
+    "pp",
+    "p",
+    "mp",
+    "mf",
+    "f",
+    "ff"
+  ],
+  "avvisoAudio": "Audio spento: attiva «Audio» nelle Impostazioni per sentire l'orchestra.",
+  "coronaInizio": "Fermata (corona) sull'attacco! Tieni l'accordo e, quando vuoi, dai un colpo secco per staccare: poi la marcia parte.",
+  "critica": [
+    "Una serata da dimenticare: l'orchestra era smarrita e il pubblico è uscito in silenzio. Premi Ricomincia per riprovare.",
+    "Serata discreta: bei momenti, ma qualche incertezza nel tempo e nelle entrate. Il pubblico applaude con cortesia.",
+    "Direzione sicura ed elegante: applausi calorosi e qualche «bravo» dalla platea!",
+    "Una serata memorabile: il pubblico è in piedi! La critica parla di una direzione magistrale."
+  ]
 }

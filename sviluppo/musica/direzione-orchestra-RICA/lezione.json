@@ -1,15 +1,15 @@
 {
   "titolo": "Dirigi l'orchestra",
-  "descrizione": "Dirigi un'orchestra con la bacchetta: il tuo gesto decide tempo e dinamica dell'Inno alla gioia, e l'orchestra ti segue.",
+  "descrizione": "Dirigi un'orchestra con la bacchetta: scegli tra tre brani (Inno alla gioia, Eine kleine Nachtmusik, Nell'antro del re della montagna), batti il tempo, dai la dinamica, chiama le entrate delle sezioni.",
   "materia": "musica",
   "autore": "Riccardo Callà",
   "codiceAutore": "RICA",
   "richiedente": null,
   "classe": "Biennio superiori",
   "durataMinuti": 5,
-  "versione": "1.2",
+  "versione": "1.3",
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Prototipo ispirato a Maestro VR (Steam). Il brano (tema dell'Inno alla gioia, Beethoven 1824, dominio pubblico) e l'arrangiamento semplificato sono scritti da Claude: da far controllare a un insegnante di musica. Suoni di strumenti veri dalla libreria VSCO 2 Community Edition (CC0), con il suono generato in codice come riserva; musicisti e sala modellati in Blender da Claude (nessun asset esterno): posture e strumenti da far controllare a un insegnante di musica. Soglie del gesto (tempo, dinamica) da tarare con il Pico 4."
+  "note": "Prototipo ispirato a Maestro VR (Steam), senza copiarne risorse o codice. Tre brani da partiture di pubblico dominio (Mutopia Project): note, ritmi, dinamiche e tempi sono quelli delle partiture; le orchestrazioni, la fermata finale dell'Inno e il valore finale dello stretto di Grieg sono scelte nostre, indicate nel file di ogni brano (fonte/adattamento). Da far controllare a un insegnante di musica. Suoni di strumenti veri dalla libreria VSCO 2 Community Edition (CC0), con il suono generato in codice come riserva; musicisti e sala modellati in Blender da Claude. Soglie del gesto e prestazioni (Mozart: circa 4000 note) da tarare con il Pico 4."
 }

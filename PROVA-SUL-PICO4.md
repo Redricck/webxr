@@ -110,3 +110,16 @@ Da guardare e riferirmi:
 - Volume con le casse del visore: contrabbassi e violoncelli si sentono? Applauso e orchestra sono equilibrati?
 - L'orchestra e i musicisti si vedono bene dal podio? Il pubblico ai lati si nota?
 - Hand tracking: non previsto (come sul resto della piattaforma, il Pico Browser non lo passa).
+
+## Dirigi l'orchestra - tre brani ed entrate (piattaforma v2.12, lezione 1.3)
+1. Nella lezione, a sinistra, scegli il brano (Inno alla gioia, Eine kleine Nachtmusik, Re della montagna), poi **Inizia** e due colpi per l'attacco.
+2. **Entrate**: sopra la sezione che sta per entrare compare un segnale; puntala col controller (grilletto) un attimo prima. Se la perdi entra piano per 2 battute.
+3. Mozart e Grieg si dirigono **in 2** (un colpo = mezza battuta di 4/4): e' comodo o stanca?
+4. Grieg parte con una corona e accelera fino alla fine; l'Inno ha la fermata sull'ultimo accordo.
+
+Da guardare e riferirmi:
+- Mozart ha circa 4000 note: fluidita', scricchiolii, memoria dopo piu' Ricomincia.
+- Il puntamento delle sezioni funziona anche con i musicisti vicini? I segnali si vedono dal podio?
+- Gesto in 2: soglie di battito sensate a 70-90 colpi al minuto?
+- I testi di critica e del cruscotto sono chiari? Il brano e' troppo lungo (circa 2,5-4 minuti)?
+- Controllo di un insegnante di musica: note, dinamiche e tempi rispetto alla partitura.

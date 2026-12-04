@@ -187,8 +187,11 @@ const POSTI = {
 
 export class Orchestra {
   /** `gruppo` = dove mettere tutto; `sezioni` = brano.sezioni */
-  constructor(gruppo, sezioni) {
-    this.gruppo = gruppo;
+  constructor(padre, sezioni) {
+    this.padre = padre;
+    this.gruppo = new THREE.Group();     // tutto l'orchestra e la sala stanno qui dentro: smonta() li toglie in un colpo solo
+    padre.add(this.gruppo);
+    const gruppo = this.gruppo;
     this.sezioni = [];               // { id, musicisti: [Musicista], attivita }
     let seq = 0;
     for (const s of sezioni) {
@@ -207,6 +210,37 @@ export class Orchestra {
     this.nMusicisti = seq;
     this._costruisciTeatro();
   }
+
+  /** Toglie dalla scena orchestra, sala e pubblico (si cambia brano: l'organico puo' cambiare). Le geometrie condivise restano. */
+  smonta() { this.padre.remove(this.gruppo); this.banco = null; }
+
+  /** Centro della sezione (nelle coordinate della lezione): ci si appoggia il segnale dell'entrata. */
+  centro(id) {
+    const s = this.sezioni.find((x) => x.id === id);
+    const c = new THREE.Vector3();
+    if (!s?.musicisti.length) return c;
+    for (const m of s.musicisti) c.add(m.gruppo.position);
+    return c.multiplyScalar(1 / s.musicisti.length);
+  }
+
+  /**
+   * Quale sezione indica un raggio (origine e direzione nelle coordinate della lezione)? Misura quanto ogni musicista
+   * (all'altezza del busto) sta lontano dal raggio e restituisce { id, distanza } del piu' vicino.
+   */
+  sezioneIndicata(origine, direzione) {
+    let meglio = null;
+    const p = new THREE.Vector3(), q = new THREE.Vector3();
+    for (const s of this.sezioni) for (const m of s.musicisti) {
+      p.copy(m.gruppo.position); p.y += 0.9;
+      const t = Math.max(0, q.copy(p).sub(origine).dot(direzione));
+      const d = q.copy(direzione).multiplyScalar(t).add(origine).distanceTo(p);
+      if (!meglio || d < meglio.distanza) meglio = { id: s.id, distanza: d };
+    }
+    return meglio;
+  }
+
+  /** I musicisti di una sezione alzano lo sguardo sul direttore (aspettano l'entrata). */
+  richiamaSezione(id) { for (const m of this.sezioni.find((x) => x.id === id)?.musicisti || []) m.modello?.richiama(); }
 
   /** Una nota e' partita in questa sezione: i musicisti si "accendono" e suonano con piu' energia. */
   nota(sezioneId, durata = 0.4) {

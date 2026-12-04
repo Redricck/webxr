@@ -89,8 +89,9 @@ export class Sintetizzatore {
     const filtro = ac.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = Math.min(9000, Math.max(300, f * lum)); filtro.Q.value = 0.6;
     const inv = ac.createGain();
     inv.gain.setValueAtTime(0.0001, t0);
-    inv.gain.linearRampToValueAtTime(0.22, t0 + att);
-    inv.gain.setValueAtTime(0.2, Math.max(t0 + att, fine - 0.02));
+    const vol = opz.volume ?? 1;                                          // < 1: entrata non chiamata
+    inv.gain.linearRampToValueAtTime(0.22 * vol, t0 + att);
+    inv.gain.setValueAtTime(0.2 * vol, Math.max(t0 + att, fine - 0.02));
     inv.gain.setTargetAtTime(0, fine, T.rel / 3);
     filtro.connect(inv); inv.connect(uscita);
 

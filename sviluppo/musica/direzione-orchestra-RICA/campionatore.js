@@ -164,7 +164,7 @@ export class Orchestrale extends Sintetizzatore {
     const numero = midi(nota), c = this.stato === 'campioni' ? this._campione(sezioneId, numero) : null;
     if (!c) { this.contaSintesi++; super.suona(sezioneId, nota, ritardo, durata, opz); return; }
     const uscita = this.canali.get(sezioneId);
-    if (!uscita || this.vive.size > 36) return;
+    if (!uscita || this.vive.size > 44) return;
     const ac = this.ac, t0 = ac.currentTime + 0.03 + ritardo, fine = t0 + durata;
     const sorgente = ac.createBufferSource(); sorgente.buffer = c.buffer;
     sorgente.playbackRate.value = Math.pow(2, (numero - c.midi) / 12);
@@ -172,7 +172,7 @@ export class Orchestrale extends Sintetizzatore {
     if (c.fineAnello > c.inizioAnello) { sorgente.loop = true; sorgente.loopStart = c.inizioAnello; sorgente.loopEnd = c.fineAnello; }
     // Inviluppo: attacco piu' secco quando il gesto e' forte, rilascio morbido
     const attacco = Math.min(mescola(0.07, 0.015, this.dinamica), durata * 0.4), rilascio = 0.38;       // coda lunga: le note si legano
-    const inv = ac.createGain(), v = c.volume ?? 1;
+    const inv = ac.createGain(), v = (c.volume ?? 1) * (opz.volume ?? 1);        // opz.volume < 1: entrata non chiamata
     inv.gain.setValueAtTime(0.0001, t0);
     inv.gain.linearRampToValueAtTime(v, t0 + attacco);
     inv.gain.setValueAtTime(v, Math.max(t0 + attacco, fine - 0.02));

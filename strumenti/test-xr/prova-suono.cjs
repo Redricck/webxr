@@ -27,7 +27,7 @@ const controllo = (nome, ok, dettaglio = '') => { if (!ok) errori++; console.log
 
   const r = await page.evaluate(async (LEZIONE) => {
     const { Orchestrale, midi } = await import(`/${LEZIONE}/campionatore.js`);
-    const brano = await (await fetch(`/${LEZIONE}/brano.json`)).json();
+    const brano = await (await fetch(`/${LEZIONE}/brani/beethoven-gioia.json`)).json();
     const SR = 48000;
     // Suona le note richieste in un contesto "a tavolino" e restituisce l'audio calcolato
     async function resa(note, { dinamica = 0.6, durata = 3, base = `/${LEZIONE}/campioni/`, rilascioA = null } = {}) {
