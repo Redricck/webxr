@@ -43,12 +43,16 @@ Poi nel Browser del Pico apri `http://localhost:8000/scienze-vr/` (su `localhost
 ## Impostazioni (rotellina)
 La rotellina è l'ultimo pulsante di ogni schermata (sotto "3 DNA" nel menu, in fondo a destra negli altri moduli); su desktop c'è anche il pulsante "Impostazioni" in alto a destra. Il pannello si apre davanti agli occhi: audio sì/no, volume musica ed effetti, posizione seduto/in piedi, altezza dei contenuti (▼ ▲, subito), distanza di partenza, mani sì/no, ricentra. Le scelte restano salvate nel browser. Il titolo mostra il numero di versione (v. N): se non è l'ultimo, ricarica la pagina (GitHub Pages tiene i file in cache fino a 10 minuti).
 
-## Mani (hand tracking)
-- Impostazioni > riga "Input": auto (controller e mani), solo mani, solo controller.
-- Le mani si vedono con ossa e dita; pallino azzurro tra pollice e indice, verde quando pizzichi.
-- Pizzico pollice+indice = grilletto (premi, afferra); pollice+medio = presa (blocchi). Il pizzico è calcolato dai giunti, non dagli eventi del browser.
-- Il pannello Impostazioni dice quante mani e quanti controller il browser vede ("Mani viste: N"). Se resta 0, il Pico Browser non passa le mani alla pagina: non è un problema dell'app.
-- Sorgente: il Pico 4 Ultra dichiara "WebXR Hand Input" (https://developer.picoxr.com/pico4-ultra/); per il Pico 4 base non ho trovato documentazione.
+## Mani nude (hand tracking), v2.13
+Attiva l'hand tracking nelle impostazioni del Pico 4 (Impostazioni > Mani/Controller > Hand tracking) e posa i controller. Poi: Impostazioni della piattaforma > riga "Input": auto (controller e mani), solo mani, solo controller.
+- **Toccare un pulsante:** avvicina la punta dell'indice al pulsante (compare un puntino giallo sulla punta quando sei vicino a meno di 7 cm) e "bucalo" con un colpetto, come premere un tasto. Funziona anche per i pulsanti delle lezioni.
+- **Puntare da lontano:** il raggio parte dalla mano (dal browser se lo da', altrimenti calcolato dalla spalla attraverso la nocca dell'indice); poi pizzica per premere.
+- **Afferrare:** pizzica pollice+indice (puntino che diventa verde). Gli oggetti piccoli vicini si prendono al pizzico; quelli lontani vengono tirati tra le dita. Pollice+medio = presa dei blocchi (molecola intera, elica, schede). Lascia aprendo le dita. Con le due mani sullo stesso blocco si ruota e si scala.
+- **Menu del polso:** gira il palmo verso il viso: sopra il palmo compaiono Menu, Impostazioni, Ricentra. Toccali con l'indice dell'altra mano.
+- **Controller <-> mani:** posando o riprendendo i controller il passaggio e' automatico (si lascia quello che si teneva).
+- **Direzione d'orchestra:** la bacchetta e' l'indice (con una punta virtuale di 15 cm); il tempo viene dal movimento su-giu' del dito. Pizzica verso una sezione per chiamarla.
+- Il pannello Impostazioni dice "Mani viste: N". Se resta 0, il Pico Browser non passa le mani alla pagina (provato cosi' il 2026-11-24): in quel caso non e' un problema dell'app, e restano i controller.
+- Da riferire: le mani si vedono bene e seguono le tue? Il tocco con l'indice scatta al momento giusto o troppo presto/tardi? Il pizzico e' riconosciuto (puntino verde)? Il menu del polso compare solo quando lo vuoi? La bacchetta con il dito segue il ritmo?
 
 ## Sfide e novità didattiche (v12)
 - Molecole: 10 molecole (H₂O, CO₂, CH₄, NH₃, H₂, O₂, N₂, HCN, CH₂O, C₂H₂). "Sfida" = 5 molecole da costruire dal solo nome, con atomi di troppo.

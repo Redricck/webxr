@@ -112,7 +112,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     { testo: 'Grilletto: premi un pulsante, prendi un oggetto', dimensione: 34, colore: '#9ecbff' },
     { testo: 'Presa laterale: prendi un blocco o una scheda', dimensione: 34, colore: '#9ecbff' },
     { testo: 'Levetta: avvicina/allontana e ruota. Tasto A/B (X/Y): ricentra', dimensione: 34, colore: '#9ecbff' },
-    { testo: 'Mani: pizzica pollice+indice (premi/afferra), pollice+medio (blocchi)', dimensione: 34, colore: '#7dffc0' },
+    { testo: 'Mani nude: tocca i pulsanti col dito; pizzica (pollice+indice) per afferrare, pollice+medio per i blocchi', dimensione: 30, colore: '#7dffc0' },
+    { testo: 'Mani: palmo verso il viso = menu del polso', dimensione: 30, colore: '#7dffc0' },
   ]);
   titolo.mesh.position.copy(locale(0, 1.95, -1.1)); gruppoMenu.add(titolo.mesh);
 
@@ -180,6 +181,25 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const barra = new THREE.Group(); scena.add(barra); barra.visible = false;
   pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.7, -0.5), () => controller.richiediRicentra(), barra, -0.6).mesh.userData.barra = true;   // userData.barra: i test automatici non li premono
   pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => tornaAlMenu(), barra, -0.6).mesh.userData.barra = true;
+
+  // =====================================================================================
+  // MENU DEL POLSO (solo con le mani nude): palmo rivolto agli occhi = compaiono Menu, Impostazioni, Ricentra
+  // sopra il palmo; si toccano con l'indice dell'altra mano (o si puntano col raggio e si pizzica).
+  // =====================================================================================
+  const menuPolso = new THREE.Group(); scena.add(menuPolso); menuPolso.visible = false;
+  pulsante('Menu', 0.09, 0.05, new THREE.Vector3(-0.095, 0, 0), () => tornaAlMenu(), menuPolso);
+  aggiungiRotellina(menuPolso, new THREE.Vector3(0, 0, 0), 0, 0.05);
+  pulsante('Ricentra', 0.09, 0.05, new THREE.Vector3(0.095, 0, 0), () => controller.richiediRicentra(), menuPolso);
+  menuPolso.traverse((o) => { o.renderOrder = 25; });
+  function aggiornaMenuPolso() {
+    const m = controller.palmoVersoTesta(menuPolso.visible ? 0.45 : 0.75);
+    if (!m || !renderer.xr.isPresenting) { menuPolso.visible = false; return; }
+    const bersaglio = new THREE.Vector3().copy(m.palmo).addScaledVector(m.normale, 0.13);
+    if (!menuPolso.visible) menuPolso.position.copy(bersaglio); else menuPolso.position.lerp(bersaglio, 0.35);
+    menuPolso.visible = true;
+    const testa = camera.getWorldPosition(new THREE.Vector3());
+    menuPolso.lookAt(testa);
+  }
 
   // =====================================================================================
   // IMPOSTAZIONI (rotellina): audio, volumi, posizione, distanza, altezza, input
@@ -463,7 +483,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   renderer.setAnimationLoop((t, frame) => {
     if (riposizionaImp > 0 && --riposizionaImp === 0 && gruppoImp.visible) posizionaPannelloImp();
     if (gruppoImp.visible) aggiornaStatoMani();
-    controller.aggiorna(frame); visuali.aggiorna(frame);
+    controller.aggiorna(frame); visuali.aggiorna(frame); aggiornaMenuPolso();
     try { lezioneAttiva?.modulo?.aggiorna?.(t / 1000); } catch (e) { console.error(e); }
     renderer.render(scena, camera);
   });
@@ -479,5 +499,5 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   if (daAprire) avviaLezione(daAprire);
 
   // Per i test automatici da console / script (non serve all'utente).
-  window.__piattaforma = { THREE, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
+  window.__piattaforma = { THREE, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
 }

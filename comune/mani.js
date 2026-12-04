@@ -52,22 +52,36 @@ export function creaVisualiInput(renderer, scena) {
   }
   const m = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   // Mani disegnate direttamente dai giunti del fotogramma (cosi' funzionano anche se il tipo di input
-  // cambia a sessione gia' avviata, es. si posano i controller). Ogni mano: 25 sfere (giunti) + cilindri (ossa).
+  // cambia a sessione gia' avviata, es. si posano i controller). Ogni mano: sfere sui giunti, ossa (cilindri),
+  // palmo (un ventaglio di triangoli tra polso e nocche) e unghie. Colori e forme semplici: pochi disegni per fotogramma.
   const DITA = ['thumb', 'index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'];
   const CATENA = (d) => (d === 'thumb' ? ['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip']
     : ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']).map((n) => d + '-' + n);
-  const OSSA = [];   // coppie di giunti collegati
-  for (const d of DITA) { const c = CATENA(d); OSSA.push(['wrist', c[0]]); for (let i = 0; i < c.length - 1; i++) OSSA.push([c[i], c[i + 1]]); }
-  const matPelle = new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.6, emissive: 0x3a2a1c });
-  const sfereMani = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), matPelle, 50);
-  const geoOsso = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); geoOsso.rotateX(Math.PI / 2);   // lungo z, lunghezza 1
+  const OSSA = [];   // coppie di giunti collegati: [da, a, spessore relativo]
+  for (const d of DITA) { const c = CATENA(d); OSSA.push(['wrist', c[0], 1.7]); for (let i = 0; i < c.length - 1; i++) OSSA.push([c[i], c[i + 1], i === 0 ? 1.5 : 1]); }
+  const matPelle = new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.55, emissive: 0x3a2a1c, side: THREE.DoubleSide });
+  const matUnghia = new THREE.MeshStandardMaterial({ color: 0xfbe9dc, roughness: 0.25, emissive: 0x2a2020 });
+  const sfereMani = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), matPelle, 60);
+  const geoOsso = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); geoOsso.rotateX(Math.PI / 2);   // lungo z, lunghezza 1
   const ossaMani = new THREE.InstancedMesh(geoOsso, matPelle, 2 * OSSA.length);
-  for (const im of [sfereMani, ossaMani]) { im.frustumCulled = false; im.count = 0; scena.add(im); }
+  const unghie = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), matUnghia, 10);
+  // Palmo: per mano 7 vertici (centro, polso, 5 nocche) e 5 triangoli + chiusura = 6 triangoli
+  const geoPalmo = new THREE.BufferGeometry();
+  geoPalmo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * 8 * 3), 3));
+  geoPalmo.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7, 0, 7, 1].flatMap((v, k, a) => [v]));   // ventaglio attorno al centro
+  const palmo = new THREE.Mesh(geoPalmo, matPelle);
+  { // un secondo palmo per l'altra mano: indici spostati di 8
+    const idx = Array.from(geoPalmo.index.array); geoPalmo.setIndex([...idx, ...idx.map((v) => v + 8)]);
+  }
+  for (const im of [sfereMani, ossaMani, unghie, palmo]) { im.frustumCulled = false; if (im.isInstancedMesh) im.count = 0; scena.add(im); }
   // Indicatore del pizzico: pallino tra pollice e indice (azzurro = vicino, verde = pizzicato)
   const indicatori = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.9 })); m.visible = false; scena.add(m); return m; });
   const stato = { mani: 0, giunti: 0 };   // per la diagnosi nelle impostazioni
-  const V = [new THREE.Vector3(), new THREE.Vector3()], z = new THREE.Vector3(0, 0, 1), qo = new THREE.Quaternion(), un = new THREE.Vector3();
+  const z = new THREE.Vector3(0, 0, 1), qo = new THREE.Quaternion(), un = new THREE.Vector3();
   const pose = new Map();
+  const NOCCHE = DITA.map((d) => d + '-' + (d === 'thumb' ? 'metacarpal' : 'phalanx-proximal'));
+  const posPalmo = geoPalmo.attributes.position;
+  const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(), mb = new THREE.Matrix4();
   return {
     stato, visibili: true,
     aggiorna(frame) {
@@ -75,8 +89,9 @@ export function creaVisualiInput(renderer, scena) {
       for (const { modello, semplice } of modelliVeri) if (modello.motionController && modello.children.length > 0 && semplice.visible) semplice.visible = false;
       const sess = renderer.xr.getSession && renderer.xr.getSession();
       const rif = renderer.xr.getReferenceSpace && renderer.xr.getReferenceSpace();
-      let ns = 0, no = 0, h = 0; stato.mani = 0;
+      let ns = 0, no = 0, nu = 0, h = 0, np = 0; stato.mani = 0;
       indicatori.forEach((i) => { i.visible = false; });
+      posPalmo.array.fill(0);
       if (frame && sess && rif) {
         for (const src of sess.inputSources) {
           if (!src.hand) continue;
@@ -88,19 +103,7 @@ export function creaVisualiInput(renderer, scena) {
             const t = p.transform.position;
             pose.set(nome, { pos: new THREE.Vector3(t.x, t.y, t.z), r: Math.max(p.radius || 0.008, 0.006) });
           }
-          if (!this.visibili) continue;
-          for (const { pos, r } of pose.values()) if (ns < 50) sfereMani.setMatrixAt(ns++, m.compose(pos, q.identity(), sc.setScalar(r * 0.95)));
-          for (const [a, b] of OSSA) {
-            const pa = pose.get(a), pb = pose.get(b);
-            if (!pa || !pb || no >= ossaMani.instanceMatrix.count) continue;
-            const lung = pa.pos.distanceTo(pb.pos);
-            if (lung < 1e-4) continue;
-            un.subVectors(pb.pos, pa.pos).normalize();
-            qo.setFromUnitVectors(z, un);
-            const r = Math.min(pa.r, pb.r) * 0.9;
-            ossaMani.setMatrixAt(no++, m.compose(pos.copy(pa.pos).add(pb.pos).multiplyScalar(0.5), qo, sc.set(r, r, lung)));
-          }
-          // Pallino di pizzico tra la punta del pollice e dell'indice
+          // Pizzico: pallino tra la punta del pollice e dell'indice
           const pt = pose.get('thumb-tip'), pi = pose.get('index-finger-tip');
           if (pt && pi && h < 2) {
             const ind = indicatori[h++];
@@ -108,10 +111,55 @@ export function creaVisualiInput(renderer, scena) {
             ind.material.color.setHex(pt.pos.distanceTo(pi.pos) < 0.025 ? 0x44ff88 : 0x66ccff);
             ind.visible = true;
           }
+          if (!this.visibili) continue;
+          for (const [nome, { pos: pp, r }] of pose) if (ns < 60) sfereMani.setMatrixAt(ns++, m.compose(pp, q.identity(), sc.setScalar(r * (nome.endsWith('metacarpal') ? 1.5 : 1))));
+          for (const [a, b, k] of OSSA) {
+            const pa = pose.get(a), pb = pose.get(b);
+            if (!pa || !pb || no >= ossaMani.instanceMatrix.count) continue;
+            const lung = pa.pos.distanceTo(pb.pos);
+            if (lung < 1e-4) continue;
+            un.subVectors(pb.pos, pa.pos).normalize();
+            qo.setFromUnitVectors(z, un);
+            const r = Math.min(pa.r, pb.r) * 0.95 * k;
+            ossaMani.setMatrixAt(no++, m.compose(pos.copy(pa.pos).add(pb.pos).multiplyScalar(0.5), qo, sc.set(r, r, lung)));
+          }
+          // Palmo (ventaglio): vertice 0 = centro, poi polso e le 5 nocche
+          const w = pose.get('wrist');
+          if (w && np < 2) {
+            const v = [w.pos, ...NOCCHE.map((n) => pose.get(n)?.pos)];
+            if (v.every(Boolean)) {
+              const base = np * 8, c0 = new THREE.Vector3();
+              v.forEach((x) => c0.add(x)); c0.multiplyScalar(1 / v.length);
+              posPalmo.setXYZ(base, c0.x, c0.y, c0.z);
+              // ordine attorno al centro: polso, pollice, indice, medio, anulare, mignolo, e di nuovo il polso
+              [0, 1, 2, 3, 4, 5].forEach((j, k) => posPalmo.setXYZ(base + 1 + k, v[j].x, v[j].y, v[j].z));
+              posPalmo.setXYZ(base + 7, v[0].x, v[0].y, v[0].z);
+              np++;
+            }
+          }
+          // Unghie: piccoli ellissoidi sul dorso della punta, orientati lungo il dito
+          for (const d of DITA) {
+            const pa = pose.get(d + (d === 'thumb' ? '-phalanx-distal' : '-phalanx-distal')), pb = pose.get(d + '-tip');
+            if (!pa || !pb || nu >= 10) continue;
+            const dir = un.subVectors(pb.pos, pa.pos); const lung = dir.length(); if (lung < 1e-4) continue; dir.normalize();
+            const wr = pose.get('wrist'), mc = pose.get('middle-finger-metacarpal') || pose.get('index-finger-metacarpal'), ip = pose.get('index-finger-metacarpal'), pm = pose.get('pinky-finger-metacarpal');
+            if (!wr || !ip || !pm) continue;
+            // dorso della mano = opposto alla normale del palmo (segno secondo la mano)
+            bz.copy(dir); by.subVectors(ip.pos, wr.pos).cross(bx.subVectors(pm.pos, wr.pos)).normalize();
+            if (src.handedness !== 'left') by.negate();   // dorso
+            bx.crossVectors(by, bz).normalize(); by.crossVectors(bz, bx).normalize();
+            mb.makeBasis(bx, by, bz); qo.setFromRotationMatrix(mb);
+            const r = pb.r;
+            pos.copy(pb.pos).addScaledVector(dir, -lung * 0.35).addScaledVector(by, r * 0.55);
+            unghie.setMatrixAt(nu++, m.compose(pos, qo, sc.set(r * 0.85, r * 0.3, lung * 0.5)));
+          }
         }
       }
-      sfereMani.count = ns; ossaMani.count = no; stato.giunti = ns;
-      sfereMani.instanceMatrix.needsUpdate = true; ossaMani.instanceMatrix.needsUpdate = true;
+      sfereMani.count = ns; ossaMani.count = no; unghie.count = nu; stato.giunti = ns;
+      // Il palmo di una mano non vista resta a zero (triangoli vuoti)
+      posPalmo.needsUpdate = true;
+      palmo.visible = this.visibili && np > 0;
+      for (const im of [sfereMani, ossaMani, unghie]) im.instanceMatrix.needsUpdate = true;
     },
   };
 }

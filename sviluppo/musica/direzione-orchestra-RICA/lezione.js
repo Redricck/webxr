@@ -73,6 +73,7 @@ export default {
       manico.position.z = -0.01; g.add(manico);
       return g;
     };
+    S.faiBacchetta = faiBacchetta;
     for (const c of ctx.controllerXR()) { const b = faiBacchetta(); c.add(b); S.bacchette.push({ c, b }); }
     S.bacchettaDesktop = faiBacchetta(); S.bacchettaDesktop.rotation.x = 0.35; S.bacchettaDesktop.visible = false; gruppo.add(S.bacchettaDesktop);
 
@@ -112,7 +113,22 @@ export default {
     let battito = null, punto = null;
     if (ctx.inVR()) {
       const p = new THREE.Vector3(), d = new THREE.Vector3();
-      S.bacchette.forEach(({ c }, i) => {
+      S.bacchette.forEach(({ c, b: asta }, i) => {
+        const mano = c.userData.mano;                                         // mani nude (hand tracking): la bacchetta e' il dito indice
+        if (mano && !S.bacchettaMano) S.bacchettaMano = [0, 1].map(() => { const g = S.faiBacchetta(); g.visible = false; ctx.gruppo.add(g); return g; });
+        if (S.bacchettaMano) S.bacchettaMano[i].visible = !!mano;
+        asta.visible = !mano;
+        if (mano) {
+          // Punta virtuale: 15 cm oltre la punta dell'indice, nella direzione polso -> indice (la mano resta rilassata, non serve tenere nulla)
+          d.copy(mano.punta).sub(mano.polso).normalize();
+          const punta = mano.punta.clone().addScaledVector(d, 0.15);
+          const g = S.bacchettaMano[i];
+          g.position.copy(ctx.gruppo.worldToLocal(mano.punta.clone()));
+          g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), d);
+          const bt = S.gesti[i].aggiorna(t, punta.y);
+          if (bt && !battito && t - S.ultimoBattito > 0.22) { battito = bt; punto = punta; }
+          return;
+        }
         if (!c.visible) return;
         c.getWorldPosition(p); c.getWorldDirection(d);
         const punta = p.clone().addScaledVector(d, -0.3);                      // la bacchetta e' lunga 30 cm davanti al controller

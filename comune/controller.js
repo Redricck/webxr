@@ -9,6 +9,7 @@
 // Le due classi usano le stesse funzioni di callback: onAfferra(oggetto) e onRilascia(oggetto).
 import * as THREE from 'three';
 import { ricentraVista, posizioneGiunto } from './xr-supporto.js';
+import { PresaMani } from './mani-presa.js';
 
 /** Risale dal mesh colpito fino all'oggetto "afferrabile" registrato. */
 function radiceAfferrabile(oggetto, lista) {
@@ -56,6 +57,9 @@ export class GestoreControllerXR {
     this.stabile = null;            // attesa di un ricentro "a testa ferma" (vedi richiediRicentraStabile)
     this.daRicentrare = false;      // se true, ricentra appena arriva il primo fotogramma
     this.ultimoTempo = performance.now();
+    this.mani = new PresaMani(renderer, scena);   // dati delle mani (hand tracking): punta dell'indice, pizzico, palmo, raggio di riserva
+    this.maniAttive = 0;            // mani lette nell'ultimo fotogramma
+    this.pokeAttivo = true;         // tocco dei pulsanti con la punta dell'indice
 
     for (let i = 0; i < 2; i++) {
       const c = renderer.xr.getController(i);
@@ -71,6 +75,15 @@ export class GestoreControllerXR {
       c.add(palla); // segna dove il raggio tocca un oggetto (si sposta, vedi aggiorna())
       c.userData.punta = palla;
       c.addEventListener('connected', (e) => { c.userData.sorgente = e.data; });
+      // Passaggio controller <-> mani: quando l'input sparisce si lascia quello che teneva
+      c.addEventListener('disconnected', () => { c.userData.sorgente = null; c.userData.mano = null; c.userData.premuti.clear(); if (c.userData.tenuto) this._rilasciato(c, 'x'); });
+      // Mani: ancora dell'oggetto tenuto (sul pizzico), raggio proprio e puntino di tocco
+      c.userData.ancora = this.mani.ancore[i];
+      const lm = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x66ccff }));
+      lm.frustumCulled = false; lm.visible = false; scena.add(lm); c.userData.lineaMano = lm;
+      const pm = new THREE.Mesh(new THREE.SphereGeometry(0.01), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, depthTest: false }));
+      pm.renderOrder = 30; pm.visible = false; scena.add(pm); c.userData.puntaMano = pm;
+      c.userData.poke = { mesh: null, armato: new Set() };
       for (const tipo of ['select', 'squeeze']) {
         // Con le mani i "select/squeeze" del browser non sono affidabili (es. Pico): il pizzico si calcola dai giunti (vedi _pizzico)
         c.addEventListener(tipo + 'start', () => { if (!c.userData.sorgente?.hand) this._premuto(c, tipo); });
@@ -80,6 +93,28 @@ export class GestoreControllerXR {
       this.controller.push(c);
     }
   }
+
+  /** A cosa si attaccano gli oggetti afferrati: il controller stesso, oppure (mani) l'ancora sul punto di pizzico. */
+  _ancora(c) { return c.userData.sorgente?.hand ? c.userData.ancora : c; }
+
+  /** True se `p` e' un controller o un'ancora di mano: gli oggetti figli di `p` sono "in mano". */
+  _inMano(p) { return !!p && (this.controller.includes(p) || this.mani.ancore.includes(p)); }
+
+  /** Posizione (mondo) con cui si afferra: il punto di pizzico per le mani, il controller per gli altri. */
+  _posPresa(c, fuori = new THREE.Vector3()) {
+    const m = c.userData.mano;
+    if (m && c.userData.sorgente?.hand) return fuori.copy(m.pinza);
+    return fuori.setFromMatrixPosition(c.matrixWorld);
+  }
+
+  /** Raggio per puntare: quello del browser se c'e', altrimenti (mani) quello calcolato dalla spalla. */
+  _raggio(c) {
+    const m = c.userData.mano;
+    if (m && c.userData.sorgente?.hand && (!c.visible || !this._raggioBrowserValido(c)) && m.raggio) return { o: m.raggio.o, d: m.raggio.d };
+    c.updateWorldMatrix(true, false);
+    return { o: new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), d: new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld) };
+  }
+  _raggioBrowserValido(c) { return c.visible; }
 
   /** True se l'input di questo controller e' escluso dalla scelta Mani/Controller/Auto. */
   _ignorato(c) {
@@ -101,8 +136,8 @@ export class GestoreControllerXR {
       const d = pollice && posizioneGiunto(frame, rif, mano, dito, this._p2 ||= new THREE.Vector3());
       const dist = d ? pollice.distanceTo(d) : Infinity;
       const attivo = c.userData.premuti.has(tipo);
-      if (!attivo && dist < 0.025 && !this._ignorato(c)) this._premuto(c, tipo);
-      else if (attivo && dist > 0.045) this._rilasciato(c, tipo);
+      if (!attivo && dist < 0.025 && !this._ignorato(c)) { this._premuto(c, tipo); if (tipo === 'select') c.dispatchEvent({ type: 'selectstart', data: c.userData.sorgente, simulato: true }); }
+      else if (attivo && dist > 0.045) { this._rilasciato(c, tipo); if (tipo === 'select') c.dispatchEvent({ type: 'selectend', data: c.userData.sorgente, simulato: true }); }
       c.userData['pizzico_' + nome] = dist;
     }
   }
@@ -133,7 +168,7 @@ export class GestoreControllerXR {
     if (altro && colpo && this._dentro(colpo.object, altro.userData.blocco.oggetto)) { this._iniziaDueMani(altro, c); return; }
 
     // 3) Cosa si e' toccato/puntato: prima oggetti piccoli vicini alla mano, poi quello che il raggio colpisce
-    const piccoli = this.afferrabili().filter((o) => !this.controller.includes(o.parent));
+    const piccoli = this.afferrabili().filter((o) => !this._inMano(o.parent));
     const vicino = this._piccoloVicino(c, piccoli);
     const bersaglio = vicino || (colpo ? colpo.object : null);
     if (!bersaglio) return;
@@ -147,10 +182,14 @@ export class GestoreControllerXR {
     // 5) Altrimenti oggetto piccolo singolo
     if (!piccolo) return;
     piccolo.userData.genitoreOriginale = piccolo.parent;   // al rilascio torna li' (la lezione puo' essere spostata/scalata: non va rimesso nella scena)
-    c.attach(piccolo); // attach conserva la posizione nel mondo
+    const ancora = this._ancora(c);
+    ancora.attach(piccolo); // attach conserva la posizione nel mondo
     c.userData.tenuto = piccolo;
     // Presa a distanza (col raggio): l'oggetto viene "tirato" davanti alla mano, cosi' si muove con precisione
-    if (piccolo.position.length() > this.raggioPresa) piccolo.position.set(0, 0, -Math.min(piccolo.position.length(), this.distanzaPresaRaggio));
+    if (piccolo.position.length() > this.raggioPresa) {
+      if (ancora === c) piccolo.position.set(0, 0, -Math.min(piccolo.position.length(), this.distanzaPresaRaggio));
+      else piccolo.position.set(0, 0, 0);   // mani: l'oggetto lontano viene tirato tra le dita del pizzico
+    }
     this._vibra(c, 0.4, 40);
     this.onAfferra(piccolo);
   }
@@ -159,7 +198,7 @@ export class GestoreControllerXR {
     const o = b.oggetto;
     b.genitore = o.parent;
     if (b.inizio) b.inizio();
-    c.attach(o);                 // l'oggetto grande resta dov'e' rispetto alla mano (niente "tirata")
+    this._ancora(c).attach(o);   // l'oggetto grande resta dov'e' rispetto alla mano (niente "tirata")
     // Se il blocco chiede di essere avvicinato (es. atomo della tavola) e sta piu' lontano, lo si porta davanti alla mano
     if (b.avvicina && o.position.length() > b.avvicina) o.position.setLength(b.avvicina);
     c.userData.tenuto = o; c.userData.blocco = b;
@@ -177,7 +216,7 @@ export class GestoreControllerXR {
       const resta = this.dueMani.a === c ? this.dueMani.b : this.dueMani.a;
       this.dueMani = null;
       resta.userData.tenuto = oggetto; resta.userData.blocco = b;
-      resta.attach(oggetto);            // continua con la mano che e' rimasta
+      this._ancora(resta).attach(oggetto);   // continua con la mano che e' rimasta
       return;
     }
     if (b) {                             // blocco: torna al suo genitore originale
@@ -197,8 +236,8 @@ export class GestoreControllerXR {
     const o = a.userData.tenuto, blocco = a.userData.blocco;
     this.scena.attach(o);
     b.userData.tenuto = o; b.userData.blocco = blocco;
-    const pa = new THREE.Vector3().setFromMatrixPosition(a.matrixWorld);
-    const pb = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
+    const pa = this._posPresa(a);
+    const pb = this._posPresa(b);
     const v0 = pb.clone().sub(pa);
     const med = pa.clone().add(pb).multiplyScalar(0.5);
     this.dueMani = {
@@ -211,8 +250,8 @@ export class GestoreControllerXR {
 
   _aggiornaDueMani() {
     const d = this.dueMani; if (!d) return;
-    const pa = new THREE.Vector3().setFromMatrixPosition(d.a.matrixWorld);
-    const pb = new THREE.Vector3().setFromMatrixPosition(d.b.matrixWorld);
+    const pa = this._posPresa(d.a);
+    const pb = this._posPresa(d.b);
     const v = pb.clone().sub(pa);
     const med = pa.clone().add(pb).multiplyScalar(0.5);
     // Rotazione: quella che porta il vettore tra le mani iniziale su quello attuale
@@ -232,7 +271,7 @@ export class GestoreControllerXR {
 
   /** Oggetto piccolo (atomo, pezzo) entro il raggio di presa dalla mano, o null. */
   _piccoloVicino(c, lista) {
-    const pos = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+    const pos = this._posPresa(c);
     const p = new THREE.Vector3();
     let migliore = null, dMin = this.raggioPresa;
     for (const o of lista) {
@@ -249,11 +288,12 @@ export class GestoreControllerXR {
   _primoColpo(c) {
     c.updateWorldMatrix(true, false);
     const bersagli = this.premibili().filter((m) => this._visibile(m))
-      .concat(this.afferrabili().filter((o) => !this.controller.includes(o.parent) && this._visibile(o)))
+      .concat(this.afferrabili().filter((o) => !this._inMano(o.parent) && this._visibile(o)))
       .concat(this.grandi().filter((o) => this._visibile(o)));
     if (!bersagli.length) return null;
-    this.raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
-    this.raycaster.ray.direction.set(0, 0, -1).transformDirection(c.matrixWorld);
+    const r = this._raggio(c);
+    this.raycaster.ray.origin.copy(r.o);
+    this.raycaster.ray.direction.copy(r.d);
     this.raycaster.far = this.distanzaRaggio;
     // Si ignorano i discendenti dell'oggetto che questa stessa mano sta tenendo
     const colpi = this.raycaster.intersectObjects(bersagli, true).filter((h) => !c.userData.tenuto || !this._dentro(h.object, c.userData.tenuto));
@@ -283,6 +323,7 @@ export class GestoreControllerXR {
         if (ora - st.da > 600 || ora - st.t0 > 3000) { this.stabile = null; this.daRicentrare = true; }
       }
     }
+    this.maniAttive = this.mani.aggiorna(frame, this.controller);
     this._aggiornaDueMani();
 
     for (const c of this.controller) {
@@ -306,6 +347,11 @@ export class GestoreControllerXR {
         if (Math.abs(ax) > 0.15) this._ruotaVerticale(c, tenuto, -ax * 1.8 * dt);
       }
 
+      // Mani: raggio proprio e tocco con l'indice; il raggio del controller resta nascosto
+      const eMano = !!c.userData.sorgente?.hand;
+      linea.visible = punta.visible = !eMano; c.userData.lineaMano.visible = false; c.userData.puntaMano.visible = false;
+      if (eMano) { this._aggiornaMano(c); continue; }
+
       // Raggio: si ferma sul primo oggetto colpito
       if (!c.visible) continue;
       let dist = this.distanzaRaggio, colpito = false;
@@ -319,6 +365,55 @@ export class GestoreControllerXR {
       punta.material.color.setHex(colpito ? 0xffd34d : 0x66ccff);
       linea.material.color.setHex(colpito ? 0xffd34d : 0x66ccff);
     }
+  }
+
+  /** Mano con il palmo rivolto agli occhi (gesto del "menu del polso"), oppure null. `soglia` = coseno dell'angolo. */
+  palmoVersoTesta(soglia = 0.7) {
+    let best = null;
+    for (const c of this.controller) {
+      const m = c.userData.mano;
+      if (!m || !m.normale || this._ignorato(c) || c.userData.tenuto || c.userData.premuti.size) continue;
+      if (m.versoTesta > soglia && (!best || m.versoTesta > best.versoTesta)) best = m;
+    }
+    return best;
+  }
+
+  /** Mani: disegna il raggio, e fa premere i pulsanti toccandoli con la punta dell'indice ("poke"). */
+  _aggiornaMano(c) {
+    const m = c.userData.mano, lm = c.userData.lineaMano, pm = c.userData.puntaMano;
+    if (!m || this._ignorato(c)) return;
+    const tenuto = c.userData.tenuto;
+    // 1) Tocco: la punta dell'indice entra nella "fascia" davanti a un pulsante (z locale da -2 cm a +1,2 cm) dopo essere stata a 2-7 cm di distanza
+    let vicino = false;
+    if (this.pokeAttivo && !tenuto && !c.userData.premuti.size) {
+      const loc = new THREE.Vector3(), poke = c.userData.poke;
+      for (const mesh of this.premibili()) {
+        if (!this._visibile(mesh) || mesh.userData.disattivo) continue;
+        const g = mesh.geometry; if (!g) continue;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const bb = g.boundingBox, s = mesh.getWorldScale(new THREE.Vector3()).x || 1;
+        mesh.updateWorldMatrix(true, false);
+        loc.copy(m.punta); mesh.worldToLocal(loc);
+        const mar = 0.01 / s;                                   // margine di 1 cm attorno al pulsante
+        if (loc.x < bb.min.x - mar || loc.x > bb.max.x + mar || loc.y < bb.min.y - mar || loc.y > bb.max.y + mar) { poke.armato.delete(mesh); continue; }
+        const z = (loc.z - bb.max.z) * s;                       // distanza (m) dalla faccia davanti: positiva = davanti al pulsante
+        if (z > 0.02 && z < 0.07) { poke.armato.add(mesh); vicino = true; }
+        else if (z > -0.02 && z <= 0.012) {
+          vicino = true;
+          if (poke.armato.has(mesh)) { poke.armato.delete(mesh); this.onPremi(mesh); }
+        } else if (z >= 0.07 || z <= -0.02) poke.armato.delete(mesh);
+      }
+    }
+    // 2) Raggio dal polso/browser, con la sua punta; si nasconde se la mano tiene qualcosa o sta quasi toccando un pulsante
+    if (tenuto) return;
+    const r = this._raggio(c), colpo = this._primoColpo(c);
+    const dist = colpo ? colpo.distance : this.distanzaRaggio;
+    const pos = lm.geometry.attributes.position;
+    pos.setXYZ(0, r.o.x, r.o.y, r.o.z);
+    const f = r.o.clone().addScaledVector(r.d, dist); pos.setXYZ(1, f.x, f.y, f.z); pos.needsUpdate = true;
+    lm.material.color.setHex(colpo ? 0xffd34d : 0x66ccff);
+    lm.visible = !vicino;
+    if (vicino) { pm.position.copy(m.punta); pm.visible = true; }
   }
 
   /** Ruota l'oggetto tenuto attorno all'asse verticale del mondo passante per il suo centro. */
