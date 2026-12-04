@@ -182,7 +182,7 @@ const usaHttps = CERT && CHIAVE_TLS;
 const server = usaHttps ? https.createServer({ cert: fs.readFileSync(CERT), key: fs.readFileSync(CHIAVE_TLS) }, servi) : http.createServer(servi);
 server.on('upgrade', (req, sock) => { if (new URL(req.url, 'http://x').pathname === '/classe-ws') apriWebSocket(req, sock); else sock.destroy(); });
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `La porta ${PORTA} e' gia' occupata: chiudi l'altro server oppure usa --porta ${PORTA + 1}` : e); process.exit(1); });
-server.listen(PORTA, '0.0.0.0', () => {
+server.listen(PORTA, () => {   // senza indirizzo: ascolta su IPv4 e IPv6 (su Windows "localhost" puo' voler dire ::1)
   const schema = usaHttps ? 'https' : 'http';
   const indirizzi = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
   console.log('\n=== Modalita\' classe: server acceso ===');
