@@ -9,13 +9,16 @@ const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 
 export default {
   async avvia(ctx) {
     const { THREE, gruppo } = ctx;
-    // Banco da laboratorio: l'esperimento (scritto per stare a 1 m) si rimpicciolisce e si avvicina a distanza di braccio, sul piano del banco.
-    const banco = await ctx.banco({ scala: 0.65, pivot: [0, 1.02, -0.8] });
+    // Banco da laboratorio: l'esperimento (scritto per stare a 1 m) si porta a distanza di braccio, sul piano del banco.
+    // v1.3 (2026-12-04): scala 0,85 (prima 0,65: oggetti troppo piccoli) e piu' vicino (centro a 50 cm dagli occhi, prima 62).
+    // Gli oggetti di uso comune (sapone, brocca, moneta...) hanno misure reali, indipendenti da questa scala (REALE in acqua.js).
+    const banco = await ctx.banco({ scala: 0.85, pivot: [0, 1.02, -0.8], zCentro: -0.5 });
     const { ModuloAcqua, VISTE_ACQUA, NOMI_VISTE_ACQUA } = await ctx.importa('./acqua.js');
     const dati = await ctx.leggiJson('acqua.json');
     const tavola = await ctx.leggiJson('tavola.json');
     // Il modulo usa il gruppo della lezione come "scena": a fine lezione basta togliere il gruppo
     acqua = new ModuloAcqua(gruppo, dati, tavola);
+    acqua.scalaMondo = banco.scala;   // per dare agli oggetti comuni le loro misure reali
     // Pannello della guida: in alto a sinistra, girato verso lo studente, cosi' non copre il banco
     const pm = acqua.pannello.mesh; ctx.ambiente.add(pm);
     pm.position.set(-0.34, 1.96, -0.9); pm.scale.setScalar(0.7); pm.lookAt(0, 1.8, 0);
@@ -26,7 +29,7 @@ export default {
 
     // Pulsanti degli esperimenti + Sfida: una colonna a destra del banco, girata verso gli occhi (non copre nulla e non si preme per sbaglio)
     const bottoni = {};
-    const colonna = (b, i) => { b.mesh.position.set(0.6, 1.98 - i * 0.085, -0.84); b.mesh.lookAt(0, 1.8, 0); return b; };
+    const colonna = (b, i) => { b.mesh.position.set(0.74, 2.0 - i * 0.085, -0.8); b.mesh.lookAt(0, 1.8, 0); return b; };
     VISTE_ACQUA.forEach((v, i) => {
       bottoni[v] = colonna(ctx.pulsante(NOMI_VISTE_ACQUA[v], 0.32, 0.078, new THREE.Vector3(), () => apri(v), ctx.ambiente), i);
     });

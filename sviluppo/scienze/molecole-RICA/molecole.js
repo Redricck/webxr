@@ -53,11 +53,15 @@ export class ModuloMolecole {
     this.pulisci();
     if (!simboli) simboli = this.note[obiettivo].atomi_iniziali;   // elenco da dati/molecole.json
     this.obiettivo = obiettivo;
-    const n = simboli.length;
-    simboli.forEach((s, i) => {
-      const x = (i - (n - 1) / 2) * Math.min(0.32, 1.1 / n);
-      const y = (i % 2) * 0.12;   // sfalsati in altezza per non sovrapporsi
-      this.creaAtomo(s, centro.clone().add(new THREE.Vector3(x, y, 0)));
+    // Gli atomi formano una NUBE in 3D attorno al centro (v1.1, 2026-12-04: prima erano quasi in fila, "schiacciati").
+    // Punti distribuiti in modo uniforme su una sfera (spirale di Fibonacci), con un po' di profondita' in piu' (alcuni dentro,
+    // alcuni fuori) e la nube un po' piu' larga che alta: si vedono tutti, anche quelli dietro, e si raggiungono allungando il braccio.
+    const n = simboli.length, R = Math.min(0.24, 0.11 + 0.025 * n), aureo = Math.PI * (3 - Math.sqrt(5)), giro = Math.random() * 6.28;
+    mescola(simboli).forEach((s, i) => {
+      const y = n === 1 ? 0 : 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = giro + i * aureo;
+      const prof = n > 3 ? (i % 2 ? 0.75 : 1) : 1;   // strati: meta' degli atomi un po' piu' all'interno
+      const p = new THREE.Vector3(Math.cos(a) * r * 1.15, y * 0.8, Math.sin(a) * r).multiplyScalar(R * prof);
+      this.creaAtomo(s, centro.clone().add(p));
     });
     this.aggiornaPannello();
   }

@@ -153,7 +153,9 @@ def portaprovette(x, y, z, n=6, colori=(0x4cc3ff, 0xff7a8a, 0xffd25a, 0x7be08a, 
 # ---------------------------------------------------------------------------------------------------
 def banco():
     pulisci()
-    TOP_Y = 1.30
+    # Banco a misura reale per lavorare SEDUTI (2026-12-04): piano a 76 cm dal pavimento, cioe' circa 44 cm sotto gli occhi
+    # di uno studente seduto (occhi a circa 1,20 m). In three.js il banco si mette sul pavimento del laboratorio (vedi comune/banco.js).
+    TOP_Y = 0.76
     nero = M('epossidica', 0x20282e, 0.30, 0.0)
     grigio = M('mobile', 0xc7d0d8, 0.55)
     grigioS = M('mobileS', 0x9ba7b1, 0.55)
@@ -168,12 +170,12 @@ def banco():
         cx = sx * 0.66
         scatola('mobile', 0.40, TOP_Y - 0.05, 0.78, grigio, (cx, (TOP_Y - 0.05) / 2 + 0.03, -0.62), 0.006)
         scatola('zoccolo', 0.40, 0.03, 0.74, M('zoccolo', 0x3a444d, 0.7), (cx, 0.015, -0.62), 0.002)
-        for k in range(3):
-            yy = TOP_Y - 0.14 - k * 0.28
+        for k in range(2):
+            yy = TOP_Y - 0.14 - k * 0.30
             scatola('cassetto', 0.37, 0.24, 0.012, grigioS, (cx, yy - 0.0, -0.236), 0.004)
             cilindro('maniglia', 0.007, 0.16, azzurro, (cx, yy + 0.08, -0.215), 12, 'x')
     # schiena del banco e traversa
-    scatola('schiena', 0.95, TOP_Y - 0.30, 0.02, grigioS, (0, (TOP_Y - 0.30) / 2 + 0.2, -1.0), 0.003)
+    scatola('schiena', 0.95, TOP_Y - 0.25, 0.02, grigioS, (0, (TOP_Y - 0.25) / 2 + 0.15, -1.0), 0.003)
     scatola('traversa', 0.95, 0.06, 0.04, grigio, (0, TOP_Y - 0.10, -0.98), 0.003)
     # decorazioni solo negli angoli in fondo al piano (x oltre +-0.6): la zona centrale resta libera per gli esperimenti
     for i, (c, hh) in enumerate([(0x8a4b1a, 0.16), (0x8a4b1a, 0.13), (0xdfe8ee, 0.15), (0x2f6fb0, 0.14)]):
@@ -184,6 +186,54 @@ def banco():
     becher(0.64, TOP_Y, -0.98, 0x58c8ff, 0.5)
     beuta(0.70, TOP_Y, -0.9, 0xffd25a, 0.35)
     esporta('banco')
+
+# ---------------------------------------------------------------------------------------------------
+# 1b) SEDIA da laboratorio (2026-12-04): sgabello girevole con schienale, base a cinque razze, colonna a gas.
+# Origine = centro della base sul pavimento; la seduta guarda verso -z (il banco), lo schienale sta verso +z.
+# Due oggetti: 'sedia_base' (razze, ruote, guaina della colonna: restano sul pavimento) e 'sedia_seduta'
+# (seduta, schienale, asta interna: in three.js si alza/abbassa con l'impostazione "Sedia", l'asta scorre nella guaina).
+# Misure da sedie da laboratorio comuni: seduta a 46 cm, 44 x 42 cm, schienale 40 x 26 cm.
+# ---------------------------------------------------------------------------------------------------
+def unisci(nome, oggetti):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in oggetti: o.select_set(True)
+    bpy.context.view_layer.objects.active = oggetti[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active; ob.name = nome; ob.data.name = nome
+    return ob
+
+def sedia():
+    pulisci()
+    nero = M('plastica_nera', 0x23272b, 0.6)
+    ac = M('acciaio', 0x9aa3ab, 0.35, 0.8)
+    blu = M('seduta_blu', 0x2f5f9e, 0.55)
+    base = []
+    base.append(cilindro('mozzo', 0.045, 0.06, nero, (0, 0.085, 0), 16))
+    for i in range(5):
+        a = 2 * math.pi * i / 5
+        dx, dz = math.sin(a), -math.cos(a)
+        razza = scatola('razza', 0.05, 0.035, 0.27, nero, (0, 0, 0), 0.006)
+        razza.rotation_euler = (0, 0, -a)          # rotazione attorno all'asse verticale (Z di Blender)
+        razza.location = P(dx * 0.15, 0.075, dz * 0.15)
+        base.append(razza)
+        base.append(cilindro('ruota', 0.025, 0.022, nero, (dx * 0.28, 0.028, dz * 0.28), 12, 'x'))
+        base.append(cilindro('perno', 0.008, 0.03, ac, (dx * 0.28, 0.06, dz * 0.28), 8))
+    base.append(cilindro('guaina', 0.026, 0.20, nero, (0, 0.21, 0), 16))
+    seduta = []
+    seduta.append(cilindro('asta', 0.016, 0.30, ac, (0, 0.27, 0), 12))   # entra nella guaina: si vede quando la sedia si alza
+    seduta.append(scatola('piastra', 0.24, 0.02, 0.24, nero, (0, 0.415, 0), 0.004))
+    seduta.append(scatola('seduta', 0.44, 0.045, 0.42, blu, (0, 0.4375, 0), 0.018))
+    seduta.append(scatola('bordo_seduta', 0.45, 0.012, 0.43, nero, (0, 0.412, 0), 0.004))   # profilo scuro sotto il cuscino
+    seduta.append(scatola('supporto_schienale', 0.05, 0.36, 0.02, ac, (0, 0.58, 0.225), 0.004))
+    sch = scatola('schienale', 0.40, 0.26, 0.04, blu, (0, 0.76, 0.24), 0.015)
+    sch.rotation_euler = (math.radians(-8), 0, 0)
+    seduta.append(sch)
+    for o in base + seduta:
+        bpy.context.view_layer.objects.active = o; o.select_set(True)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    unisci('sedia_base', base)
+    unisci('sedia_seduta', seduta)
+    esporta('sedia')
 
 # ---------------------------------------------------------------------------------------------------
 # 2) TUBO unitario (raggio 1, altezza 1): in codice si scala (r, lung, r). 3) VASCHETTA unitaria (1 x 1 x 1)
@@ -306,6 +356,7 @@ def arredi():
     esporta('laboratorio-arredi')
 
 if __name__ == '__main__':
-    quale = sys.argv[sys.argv.index('--') + 2:] if '--' in sys.argv else ['banco', 'tubo', 'vaschetta', 'arredi']
-    for q in quale or ['banco', 'tubo', 'vaschetta', 'arredi']:
-        {'banco': banco, 'tubo': tubo, 'vaschetta': vaschetta, 'arredi': arredi}[q]()
+    tutti = ['banco', 'sedia', 'tubo', 'vaschetta', 'arredi']
+    quale = sys.argv[sys.argv.index('--') + 2:] if '--' in sys.argv else tutti
+    for q in quale or tutti:
+        {'banco': banco, 'sedia': sedia, 'tubo': tubo, 'vaschetta': vaschetta, 'arredi': arredi}[q]()

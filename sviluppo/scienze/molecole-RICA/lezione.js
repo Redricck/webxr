@@ -8,8 +8,9 @@ const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 
 export default {
   async avvia(ctx) {
     const { THREE, gruppo } = ctx;
-    // Banco da laboratorio: gli atomi (scritti per stare a 70 cm) si portano a distanza di braccio, appena sopra il piano; stessa scala
-    await ctx.banco({ scala: 1, pivot: [0, 1.2, -0.7], centro: [0, 1.46, -0.48] });
+    // Banco da laboratorio: gli atomi (scritti per stare a 70 cm) si portano a distanza di braccio; stessa scala.
+    // La nube di atomi (centro della lezione in [0, 1.2, -0.7]) sta 24 cm sopra il piano e a 45 cm dagli occhi: ha spazio in profondita'.
+    await ctx.banco({ scala: 1, pivot: [0, 1.2, -0.7], sopra: 0.24, zCentro: -0.47 });
     const { ModuloMolecole } = await ctx.importa('./molecole.js');
     const elementi = await ctx.leggiJson('elementi.json');
     const note = await ctx.leggiJson('molecole.json');
@@ -24,7 +25,7 @@ export default {
     // Pulsanti: una scelta di molecole su due file, Ricomincia, Sfida (Ricentra, Menu e rotellina sono nella barra della piattaforma)
     // Pulsanti in una griglia a destra del banco (2 colonne), girati verso gli occhi: non coprono gli atomi
     const bottoni = {};
-    const cella = (b, i) => { b.mesh.position.set(0.5 + (i % 2) * 0.2, 1.98 - Math.floor(i / 2) * 0.085, -0.84); b.mesh.lookAt(0, 1.8, 0); return b; };
+    const cella = (b, i) => { b.mesh.position.set(0.6 + (i % 2) * 0.2, 2.0 - Math.floor(i / 2) * 0.085, -0.8); b.mesh.lookAt(0, 1.8, 0); return b; };
     Object.keys(note).filter((k) => !k.startsWith('_')).forEach((formula, i) => {
       bottoni[formula] = cella(ctx.pulsante(formula.replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[c]), 0.19, 0.078, new THREE.Vector3(), () => apri(formula), ctx.ambiente), i);
     });

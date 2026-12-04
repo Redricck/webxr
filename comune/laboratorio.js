@@ -115,9 +115,11 @@ export function creaLaboratorio() {
 
   // Arredi fatti in Blender (bancone con lavello, pensili, mensole con vetreria, microscopio, bilancia, armadi, estintore).
   // Se il file manca o non si carica resta la stanza disegnata in codice: la lezione non si blocca mai.
+  // A modello caricato (o fallito) la stanza manda l'evento 'pronto': la piattaforma allora la fonde in poche mesh (comune/unisci.js).
   new GLTFLoader().loadAsync(new URL('./modelli/laboratorio-arredi.glb', import.meta.url).href).then((gltf) => {
     daSostituire.forEach((o) => { o.visible = false; });
     g.add(gltf.scene);
-  }).catch((e) => console.warn('laboratorio-arredi.glb non caricato, uso gli arredi semplici:', e.message || e));
+  }).catch((e) => console.warn('laboratorio-arredi.glb non caricato, uso gli arredi semplici:', e.message || e))
+    .finally(() => g.dispatchEvent({ type: 'pronto' }));
   return g;
 }

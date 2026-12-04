@@ -11,3 +11,5 @@ Novita' (2026-12-03): prototipo `sviluppo/musica/direzione-orchestra-RICA/` (dir
 Musica (2026-12-03, v2.10): "Dirigi l'orchestra" pubblicata con musicisti e sala in Blender e suono di strumenti veri (campioni). Ora tocca a Riccardo la prova sul Pico 4 (`PROVA-SUL-PICO4.md`: latenza, caricamento, memoria, fluidita' girando la testa, leggibilita' di strumenti e visi, arco, soglie del gesto). Eventuale passo successivo: librerie di suoni piu' realistiche.
 
 Musica (2026-12-04, v2.12 in sviluppo): "Dirigi l'orchestra" con tre brani curati (Inno alla gioia, Mozart KV 525, Grieg) ed entrate delle sezioni; in attesa della prova sul Pico 4 e dell'ok di Riccardo per pubblicare su main. Vedi `strumenti/brani/LEGGIMI.md`.
+
+- 2026-12-04 (v2.16): revisione delle lezioni di scienze dopo la prova sul Pico 4 (altezza da seduti con sedia, oggetti a misura reale e piu' vicini, leve a scorrimento, nube 3D delle molecole, fluidita'). Prossimo: Riccardo la prova sul visore (vedi PROVA-SUL-PICO4.md, ultima sezione); poi portare sul banco anche la tavola periodica.

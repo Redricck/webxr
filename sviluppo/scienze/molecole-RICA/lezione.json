@@ -7,9 +7,9 @@
   "richiedente": null,
   "classe": "Biennio superiori",
   "durataMinuti": 12,
-  "versione": "1.0",
+  "versione": "1.1",
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Elenco molecole e atomi-esca scritti con Claude: da far controllare a un insegnante."
+  "note": "Elenco molecole e atomi-esca scritti con Claude: da far controllare a un insegnante. v1.1 (2026-12-04): gli atomi di partenza formano una nube in 3D."
 }

@@ -8,7 +8,7 @@ export default {
   async avvia(ctx) {
     const { THREE, gruppo } = ctx;
     // Banco da laboratorio: i pezzi (scritti per stare a 80 cm di altezza) si alzano sul piano del banco, l'elica sta all'altezza degli occhi
-    await ctx.banco({ scala: 1, pivot: [0, 0.8, -0.5], centro: [0, 1.325, -0.45] });
+    await ctx.banco({ scala: 1, pivot: [0, 0.8, -0.5], sopra: 0.025, zCentro: -0.45 });   // pezzi 2,5 cm sopra il piano
     const { ModuloDna } = await ctx.importa('./dna.js');
     const dati = await ctx.leggiJson('dna.json');
 

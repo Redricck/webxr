@@ -17,7 +17,8 @@ import { Audio } from './audio.js';
 import { Impostazioni } from './impostazioni.js';
 import { Pulsante3D, premi } from './menu.js';
 import { creaLaboratorio } from './laboratorio.js';
-import { BANCO, creaBancoSemplice, caricaBanco } from './banco.js';
+import { BANCO, PAVIMENTO_SEDUTO, SEDIA, caricaBanco, caricaSedia } from './banco.js';
+import { unisciStatici } from './unisci.js';
 import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 
 const AUTORE_PIATTAFORMA = 'Riccardo Callà';
@@ -56,10 +57,12 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.xr.enabled = true;
-  // Testo piu' nitido nel visore: immagine di rendering un po' piu' grande del normale (1.0) e senza sfocatura ai bordi (foveation 0).
-  // Se il Pico 4 dovesse scattare, abbassare FATTORE_VR a 1.15.
-  const FATTORE_VR = 1.3;
-  renderer.xr.setFramebufferScaleFactor(FATTORE_VR); renderer.xr.setFoveation(0);
+  // Fluidita' sul visore (v2.16): l'immagine di rendering resta quella consigliata dal visore (1.0; prima era 1.3, cioe' il 69% di
+  // pixel in piu' da disegnare a ogni fotogramma) e i bordi dell'immagine, che l'occhio vede sfocati dalle lenti, si disegnano
+  // a risoluzione ridotta (foveation). Il centro, dove si leggono i pannelli, resta nitido.
+  // Se il testo sembrasse poco nitido: FATTORE_VR = 1.15; se il visore scattasse ancora: FOVEATION = 1.
+  const FATTORE_VR = 1.0, FOVEATION = 0.5;
+  renderer.xr.setFramebufferScaleFactor(FATTORE_VR); renderer.xr.setFoveation(FOVEATION);
   document.body.appendChild(renderer.domElement);
   const scena = new THREE.Scene();
   scena.background = new THREE.Color(0x0f1a2e);
@@ -70,6 +73,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const luceFredda = new THREE.DirectionalLight(0x8fb8ff, 0.5); luceFredda.position.set(-2, 1.5, -1); scena.add(luceFredda);
   const laboratorio = creaLaboratorio();   // sfondo comune: stanza di laboratorio (una lezione puo' nasconderlo con ctx.mostraLaboratorio(false))
   scena.add(laboratorio);
+  // Da seduti il pavimento del laboratorio sta a 0,60 m (vedi comune/banco.js): la stanza si vede come la vede chi e' seduto
+  laboratorio.addEventListener('pronto', () => unisciStatici(laboratorio));   // stanza + arredi di Blender fusi in poche mesh (fluidita')
 
   const guida = (html) => { const g = document.getElementById('guida'); if (g) g.innerHTML = html; };   // testo di aiuto per il desktop
   let vistaDesktop = null;
@@ -206,7 +211,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   // =====================================================================================
   // Le impostazioni sono comuni a tutte le lezioni. Alla prima apertura si copiano quelle gia' scelte in scienze-vr.
   try { if (!localStorage.getItem('webxr-impostazioni') && localStorage.getItem('scienze-vr-impostazioni')) localStorage.setItem('webxr-impostazioni', localStorage.getItem('scienze-vr-impostazioni')); } catch (e) { /* ok */ }
-  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0 });
+  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0, sedia: 0 });
+  let alBanco = false;   // true durante una lezione al banco (ctx.banco): si sta sempre seduti e l'altezza si regola con la sedia
   const DISTANZE = { vicino: 0.5, normale: 0, lontano: -0.3 };
   const gruppoImp = new THREE.Group(); scena.add(gruppoImp); gruppoImp.visible = false;
   const Z_IMP = -0.8;
@@ -224,27 +230,39 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     bImp.audio.imposta(on ? 'normale' : 'spento', on ? 'Audio: sì' : 'Audio: no');
     bImp.musica.imposta('disattivo', 'Musica ' + pc(imp.get('volMusica')));
     bImp.effetti.imposta('disattivo', 'Effetti ' + pc(imp.get('volEffetti')));
-    bImp.posizione.imposta('normale', imp.get('seduto') ? 'Posizione: seduto' : 'Posizione: in piedi');
-    bImp.distanza.imposta('normale', 'Distanza: ' + imp.get('distanza'));
+    bImp.posizione.imposta(alBanco ? 'disattivo' : 'normale', alBanco ? 'Seduto al banco' : imp.get('seduto') ? 'Posizione: seduto' : 'Posizione: in piedi');
+    bImp.distanza.imposta(alBanco ? 'disattivo' : 'normale', 'Distanza: ' + (alBanco ? 'banco' : imp.get('distanza')));
     const modo = imp.get('input');
     bImp.mani.imposta(modo === 'auto' ? 'normale' : 'selezionato', 'Input: ' + { auto: 'auto', mani: 'solo mani', controller: 'solo controller' }[modo]);
-    const cm = Math.round(imp.get('alza') * 100);
-    bImp.alza.imposta('disattivo', 'Altezza ' + (cm > 0 ? '+' : '') + cm + ' cm');
+    const cm = Math.round((alBanco ? imp.get('sedia') : imp.get('alza')) * 100);
+    bImp.alza.imposta('disattivo', (alBanco ? 'Sedia ' : 'Altezza ') + (cm > 0 ? '+' : '') + cm + ' cm');
     audio.impostaAttivo(on); audio.impostaVolumi(imp.get('volMusica'), imp.get('volEffetti'));
     controller.modoInput = modo; visuali.visibili = modo !== 'controller';
     // Seduto: occhi "virtuali" a 1,8 m, cosi' i contenuti stanno poco sotto lo sguardo. In piedi: altezza reale.
-    controller.opzioniRicentra.altezzaFissa = imp.get('seduto') ? 1.8 : null;
-    controller.opzioniRicentra.altezzaMinima = imp.get('seduto') ? 0 : 1.2;
-    controller.opzioniRicentra.alza = imp.get('alza');
-    controller.opzioniRicentra.avanti = DISTANZE[imp.get('distanza')];
+    // Al banco si e' sempre seduti, alla distanza del banco, e l'altezza la decide la sedia (non l'altezza generale dell'app).
+    const seduto = alBanco || imp.get('seduto');
+    controller.opzioniRicentra.altezzaFissa = seduto ? 1.8 : null;
+    controller.opzioniRicentra.altezzaMinima = seduto ? 0 : 1.2;
+    controller.opzioniRicentra.alza = alBanco ? -imp.get('sedia') : imp.get('alza');
+    controller.opzioniRicentra.avanti = alBanco ? 0 : DISTANZE[imp.get('distanza')];
+    laboratorio.position.y = seduto ? PAVIMENTO_SEDUTO : 0;   // da seduti si vede la stanza come la vede chi e' seduto
+    if (sediaAttiva) sediaAttiva.userData.seduta.position.y = imp.get('sedia');   // la seduta sale/scende con lo studente
   }
   const cambiaVol = (nome, d) => { imp.imposta(nome, Math.min(1, Math.max(0, Math.round((imp.get(nome) + d) * 10) / 10))); aggiornaImp(); audio.suono('tick'); };
   bImp.audio = pressImp('Audio', 0.5, 0, 0, () => { audio.sblocca(); imp.imposta('audio', !imp.get('audio')); aggiornaImp(); audio.suono('click'); });
   pressImp('−', 0.1, -0.2, 1, () => cambiaVol('volMusica', -0.1)); bImp.musica = pressImp('Musica', 0.3, 0, 1, () => {}); pressImp('+', 0.1, 0.2, 1, () => cambiaVol('volMusica', 0.1));
   pressImp('−', 0.1, -0.2, 2, () => cambiaVol('volEffetti', -0.1)); bImp.effetti = pressImp('Effetti', 0.3, 0, 2, () => {}); pressImp('+', 0.1, 0.2, 2, () => cambiaVol('volEffetti', 0.1));
-  bImp.posizione = pressImp('Posizione', 0.5, 0, 3, () => { imp.imposta('seduto', !imp.get('seduto')); aggiornaImp(); });
-  // Altezza dei contenuti: si applica subito (solo in su/giu', la vista non si gira) e resta salvata
-  const cambiaAlza = (d) => { const v = Math.round((imp.get('alza') + d) * 100) / 100; if (Math.abs(v) > 0.5) return; imp.imposta('alza', v); aggiornaImp(); spostaVerticale(renderer, d); audio.suono('tick'); };
+  bImp.posizione = pressImp('Posizione', 0.5, 0, 3, () => { if (alBanco) return; imp.imposta('seduto', !imp.get('seduto')); aggiornaImp(); });
+  // Altezza dei contenuti: si applica subito (solo in su/giu', la vista non si gira) e resta salvata.
+  // Al banco la stessa riga regola la SEDIA: ▲ alza lo studente (il banco sembra piu' basso), ▼ lo abbassa. Stanza, banco e
+  // pannelli restano fermi tra loro: cambia solo l'altezza degli occhi rispetto al banco, come su una sedia vera.
+  const cambiaAlza = (d) => {
+    if (alBanco) {
+      const v = Math.round((imp.get('sedia') + d) * 100) / 100; if (Math.abs(v) > 0.25) return;
+      imp.imposta('sedia', v); aggiornaImp(); spostaVerticale(renderer, -d); audio.suono('tick'); return;
+    }
+    const v = Math.round((imp.get('alza') + d) * 100) / 100; if (Math.abs(v) > 0.5) return; imp.imposta('alza', v); aggiornaImp(); spostaVerticale(renderer, d); audio.suono('tick');
+  };
   pressImp('▼', 0.1, -0.2, 4, () => cambiaAlza(-0.05)); bImp.alza = pressImp('Altezza', 0.3, 0, 4, () => {}); pressImp('▲', 0.1, 0.2, 4, () => cambiaAlza(0.05));
   bImp.distanza = pressImp('Distanza', 0.5, 0, 5, () => { const o = Object.keys(DISTANZE); imp.imposta('distanza', o[(o.indexOf(imp.get('distanza')) + 1) % o.length]); aggiornaImp(); });
   bImp.mani = pressImp('Input', 0.5, 0, 6, () => { const o = ['auto', 'mani', 'controller']; imp.imposta('input', o[(o.indexOf(imp.get('input')) + 1) % 3]); aggiornaImp(); });
@@ -343,12 +361,24 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
        * (pannelli di testo, pulsanti di scelta) si mettono in `ctx.ambiente` con coordinate del mondo: usare `aMondo` per convertire.
        * La barra Ricentra/Menu/rotellina si sposta sul bordo destro del banco. E' asincrona (carica il modello): `const b = await ctx.banco({...})`. Restituisce { scala, aMondo(x,y,z), BANCO }.
        */
-      banco: async ({ scala = 0.65, pivot = [0, 1.02, -0.8], centro = [0, BANCO.y + 0.004, -0.62] } = {}) => {
-        const pv = new THREE.Vector3(...pivot), c = new THREE.Vector3(...centro);
+      banco: async ({ scala = 0.65, pivot = [0, 1.02, -0.8], centro = null, zCentro = -0.62, sopra = 0.004 } = {}) => {
+        // `centro` [x,y,z] in coordinate del mondo; oppure, meglio, `sopra` (m sopra il piano del banco) e `zCentro` (distanza dagli occhi)
+        const pv = new THREE.Vector3(...pivot), c = centro ? new THREE.Vector3(...centro) : new THREE.Vector3(0, BANCO.y + sopra, zCentro);
         gruppo.scale.setScalar(scala); gruppo.position.copy(c).addScaledVector(pv, -scala);
-        banco3D ??= caricaBanco(new GLTFLoader(), new URL(`./modelli/banco.glb?v=${versione}`, import.meta.url).href);   // modello di Blender, caricato una volta sola
-        ambiente.add((await banco3D).clone(true));
-        barra.position.set(-0.3, 0.67, 0.2);   // la barra (Ricentra, Menu, rotellina) sta sul bordo destro del banco, inclinata verso gli occhi
+        // Modelli di Blender, caricati una volta sola e alleggeriti (vedi comune/banco.js e comune/unisci.js)
+        banco3D ??= caricaBanco(new GLTFLoader(), new URL(`./modelli/banco.glb?v=${versione}`, import.meta.url).href);
+        sedia3D ??= caricaSedia(new GLTFLoader(), new URL(`./modelli/sedia.glb?v=${versione}`, import.meta.url).href);
+        const banco = (await banco3D).clone(true), sedia = (await sedia3D).clone(true);
+        sedia.userData.seduta = sedia.getObjectByName('sedia_seduta');
+        banco.position.y = PAVIMENTO_SEDUTO;                       // banco e sedia stanno sul pavimento del laboratorio (da seduti)
+        sedia.position.set(SEDIA.x, PAVIMENTO_SEDUTO, SEDIA.z);
+        ambiente.add(banco, sedia);
+        // La barra (Ricentra, Menu, rotellina) sta sul bordo destro del banco, piu' piccola e fuori dalla zona degli esperimenti
+        barra.scale.setScalar(0.75); barra.position.set(0.245, 0.875, 0.105);
+        // Al banco si sta seduti: altezza degli occhi fissa rispetto al banco (piu' la regolazione "Sedia"), senza la distanza
+        // e l'altezza generali dell'app. In VR si ricentra subito, cosi' il banco e' davanti e all'altezza giusta.
+        alBanco = true; sediaAttiva = sedia; aggiornaImp();
+        if (renderer.xr.isPresenting) controller.richiediRicentra();
         const aMondo = (x, y, z) => new THREE.Vector3(x, y, z).sub(pv).multiplyScalar(scala).add(c);
         return { scala, aMondo, BANCO };
       },
@@ -372,7 +402,8 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     return { ctx, gruppo, bottoni, ambiente };
   }
 
-  let banco3D = null;   // promessa del banco (vedi ctx.banco)
+  let banco3D = null, sedia3D = null;   // promesse dei modelli del banco e della sedia (vedi ctx.banco)
+  let sediaAttiva = null;                // sedia della lezione in corso (la seduta segue l'impostazione "Sedia")
 
   async function avviaLezione(l) {
     chiudiLezione();
@@ -399,7 +430,11 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     lezioneAttiva = null;
     try { lez.modulo?.chiudi?.(); } catch (e) { console.warn('chiudi:', e); }
     scena.remove(lez.gruppo); scena.remove(lez.ambiente);
-    barra.position.set(0, 0, 0);   // la barra torna al suo posto (la lezione col banco l'aveva spostata)
+    barra.position.set(0, 0, 0); barra.scale.setScalar(1);   // la barra torna al suo posto (la lezione col banco l'aveva spostata)
+    if (alBanco) {   // lasciando il banco tornano posizione, distanza e altezza scelte nelle impostazioni
+      alBanco = false; sediaAttiva = null; aggiornaImp();
+      if (renderer.xr.isPresenting) controller.richiediRicentra();
+    }
     laboratorio.visible = true;   // la stanza torna per le altre lezioni e per il menu
     controller?.rilasciaTutto();
   }

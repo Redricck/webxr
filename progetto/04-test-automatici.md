@@ -10,6 +10,7 @@ npx playwright install chromium
 npm test
 ```
 Dopo, basta `npm test` (circa 1-2 minuti). Opzioni: `node prova-xr.cjs --solo dna` (una sola lezione), `--visibile` (mostra la finestra). Esce con codice 1 se un controllo fallisce.
+Leve a scorrimento della lezione dell'acqua: `node prova-leva.cjs` (la leva resta sul binario, temperatura e legami H cambiano).
 Risultati: `strumenti/test-xr/risultati/` (screenshot `.png` + `rapporto.json`); la cartella non va su git.
 Prima, e in aggiunta: `python strumenti/verifica-lezione.py` (controlla i file `lezione.json` e i cataloghi, senza browser).
 

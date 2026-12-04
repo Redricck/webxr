@@ -7,9 +7,9 @@
   "richiedente": "Elisabetta Ruffa",
   "classe": "Biennio superiori",
   "durataMinuti": 15,
-  "versione": "1.2",
+  "versione": "1.3",
   "licenza": "CC BY-SA 4.0",
   "stato": "bozza",
   "revisione": null,
-  "note": "Dalla bozza di lezione 'Proprietà dell'acqua'. Realizzazione tecnica: Riccardo Callà con Claude. Domande, spiegazioni e alcune frasi scritte da Claude: da controllare con la docente. v1.1 (2026-12-03): testi piu' grandi, modelli 3D di Blender. v1.2 (2026-12-03): niente pulsanti nel banco, guida passo-passo per ogni esperimento, banco libero a fine esperimento, oggetti da afferrare (manopola, leva, flacone, brocca, spugna, provetta), altri modelli Blender (manopola, brocca, spugna, graffetta, moneta, zolletta)."
+  "note": "Dalla bozza di lezione 'Proprietà dell'acqua'. Realizzazione tecnica: Riccardo Callà con Claude. Domande, spiegazioni e alcune frasi scritte da Claude: da controllare con la docente. v1.1 (2026-12-03): testi piu' grandi, modelli 3D di Blender. v1.2 (2026-12-03): niente pulsanti nel banco, guida passo-passo per ogni esperimento, banco libero a fine esperimento, oggetti da afferrare (manopola, leva, flacone, brocca, spugna, provetta), altri modelli Blender (manopola, brocca, spugna, graffetta, moneta, zolletta). v1.3 (2026-12-04): esperimenti piu' grandi e vicini (scala 0,85), oggetti comuni a misura reale (sapone, brocca, moneta da 2 euro, contagocce, spugna, graffetta, zolletta, carta, provetta), leve a scorrimento per temperatura e legami H."
 }

@@ -1,46 +1,110 @@
-// Banco da laboratorio per le lezioni di scienze (condiviso). Una lezione lo chiede con `ctx.banco({...})`.
+// Banco da laboratorio e sedia per le lezioni di scienze (condivisi). Una lezione li chiede con `ctx.banco({...})`.
 //
-// Idea: lo studente e' SEDUTO a un banco, come in un laboratorio vero. Il piano del banco sta circa 50 cm sotto gli occhi
-// (occhi "virtuali" a 1,8 m, vedi impostazioni) e a circa 25 cm davanti a lui: gli oggetti sul piano sono a distanza di braccio,
-// si afferrano con la mano e si guardano da vicino (parallasse, ben diversa dall'effetto "cartolina" di un oggetto a un metro e mezzo).
-// Il banco e' a scala reale (1:1); gli esperimenti delle lezioni, scritti a suo tempo per stare a circa 1 m, vengono
-// rimpiccioliti e avvicinati (vedi `scala` e `pivot` in ctx.banco) senza riscrivere le coordinate dentro la lezione.
+// Idea: lo studente e' SEDUTO a un banco, come in un laboratorio vero, e tutta la scena e' a misura reale per chi sta seduto.
+// - Nella scena gli occhi "virtuali" stanno sempre a 1,80 m (vedi `altezzaFissa` nelle impostazioni: cosi' menu e pannelli
+//   restano dove sono sempre stati, qualunque sia la sedia vera dello studente).
+// - Una persona seduta ha gli occhi a circa 1,20 m dal pavimento: per questo, da seduti, il PAVIMENTO del laboratorio sta a
+//   0,60 m nella scena (1,80 - 1,20). Stanza, banco e sedia stanno su quel pavimento, a misura reale.
+// - Il piano del banco e' alto 76 cm, cioe' 44 cm sotto gli occhi: la distanza di un tavolo vero da chi ci sta seduto davanti,
+//   e le mani reali (appoggiate sul tavolo vero o in grembo) si trovano all'altezza giusta rispetto al banco virtuale.
+// - La sedia (fatta in Blender) e' sotto lo studente: guardando in basso la si vede, e l'impostazione "Sedia" la alza o la abbassa
+//   (si alza/abbassa lo studente rispetto al banco, non tutta l'app).
+// Gli esperimenti delle lezioni, scritti a suo tempo per stare a circa 1 m, vengono scalati e avvicinati (vedi `scala` e `pivot`
+// in ctx.banco) senza riscrivere le coordinate dentro la lezione.
 //
-// Il modello 3D e' fatto in Blender (comune/modelli/banco.glb, sorgente in sorgenti-3d/); se non si carica resta il banco disegnato in codice qui sotto.
+// Modelli 3D fatti in Blender (comune/modelli/banco.glb e sedia.glb, sorgente in sorgenti-3d/laboratorio/laboratorio_blender.py):
+// se non si caricano restano il banco e la sedia disegnati in codice qui sotto.
 import * as THREE from 'three';
+import { unisciStatici } from './unisci.js';
+
+/** Occhi virtuali (m) quando si e' seduti: come in `altezzaFissa` della piattaforma. */
+export const OCCHI_SEDUTO = 1.8;
+/** Altezza reale degli occhi di uno studente seduto (m, dal pavimento). */
+export const OCCHI_REALI_SEDUTO = 1.2;
+/** Da seduti il pavimento del laboratorio sta qui nella scena (m). */
+export const PAVIMENTO_SEDUTO = OCCHI_SEDUTO - OCCHI_REALI_SEDUTO;
+/** Altezza reale del piano del banco dal pavimento (m). */
+export const ALTEZZA_PIANO = 0.76;
 
 /** Misure del banco, in metri, nel sistema di coordinate della scena (occhi dello studente a circa (0, 1.8, 0)). */
 export const BANCO = {
-  y: 1.30,            // altezza del piano
+  y: PAVIMENTO_SEDUTO + ALTEZZA_PIANO,   // altezza del piano nella scena (1,36 m: 44 cm sotto gli occhi)
   xMax: 0.85,         // mezza larghezza
-  zFronte: -0.22,     // bordo verso lo studente
-  zFondo: -1.02,      // bordo in fondo
+  zFronte: -0.20,     // bordo verso lo studente
+  zFondo: -1.04,      // bordo in fondo
 };
 
-/** Banco disegnato in codice (riserva se il GLB manca): piano scuro, fianchi e gambe. Pochi oggetti, nessuna texture. */
+/** Dove sta la sedia (centro della base, sul pavimento): un po' dietro gli occhi, come quando si sta seduti dritti. */
+export const SEDIA = { x: 0, z: 0.10 };
+
+const mat = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+
+/** Banco disegnato in codice (riserva se il GLB manca), a misura reale con il pavimento in y = 0. Pochi oggetti, nessuna texture. */
 export function creaBancoSemplice() {
   const g = new THREE.Group(); g.name = 'banco';
-  const mat = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const prof = BANCO.zFronte - BANCO.zFondo, zc = (BANCO.zFronte + BANCO.zFondo) / 2, largo = BANCO.xMax * 2;
-  const piano = new THREE.Mesh(new THREE.BoxGeometry(largo + 0.06, 0.04, prof + 0.04), mat(0x4a5a66, 0.45)); piano.position.set(0, BANCO.y - 0.02, zc);
-  const grembiule = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.14, prof - 0.04), mat(0x8996a3)); grembiule.position.set(0, BANCO.y - 0.11, zc);
+  const prof = BANCO.zFronte - BANCO.zFondo, zc = (BANCO.zFronte + BANCO.zFondo) / 2, largo = BANCO.xMax * 2, H = ALTEZZA_PIANO;
+  const piano = new THREE.Mesh(new THREE.BoxGeometry(largo + 0.06, 0.04, prof + 0.04), mat(0x4a5a66, 0.45)); piano.position.set(0, H - 0.02, zc);
+  const grembiule = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.1, prof - 0.04), mat(0x8996a3)); grembiule.position.set(0, H - 0.09, zc);
   g.add(piano, grembiule);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const gamba = new THREE.Mesh(new THREE.BoxGeometry(0.07, BANCO.y - 0.04, 0.07), mat(0x5d6b79));
-    gamba.position.set(sx * (BANCO.xMax - 0.05), (BANCO.y - 0.04) / 2, zc + sz * (prof / 2 - 0.06)); g.add(gamba);
+    const gamba = new THREE.Mesh(new THREE.BoxGeometry(0.06, H - 0.04, 0.06), mat(0x5d6b79));
+    gamba.position.set(sx * (BANCO.xMax - 0.05), (H - 0.04) / 2, zc + sz * (prof / 2 - 0.06)); g.add(gamba);
   }
-  const ripiano = new THREE.Mesh(new THREE.BoxGeometry(largo - 0.1, 0.03, prof - 0.1), mat(0x6f7c89)); ripiano.position.set(0, 0.3, zc); g.add(ripiano);
   return g;
 }
 
-/** Carica il banco di Blender; in caso di errore o se manca il file usa quello in codice. */
-export async function caricaBanco(loaderGLTF, url) {
-  try {
-    const gltf = await loaderGLTF.loadAsync(url);
-    gltf.scene.name = 'banco';
-    return gltf.scene;
-  } catch (e) {
-    console.warn('banco.glb non caricato, uso il banco semplice:', e.message || e);
-    return creaBancoSemplice();
+/** Sedia disegnata in codice (riserva se il GLB manca): stesse due parti del modello di Blender. */
+export function creaSediaSemplice() {
+  const g = new THREE.Group(); g.name = 'sedia';
+  const base = new THREE.Group(); base.name = 'sedia_base';
+  const nero = mat(0x23272b, 0.6), blu = mat(0x2f5f9e, 0.55), ac = mat(0x9aa3ab, 0.35, 0.8);
+  for (let i = 0; i < 5; i++) {
+    const a = 2 * Math.PI * i / 5;
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.27), nero);
+    r.position.set(Math.sin(a) * 0.15, 0.075, -Math.cos(a) * 0.15); r.rotation.y = -a; base.add(r);
   }
+  const guaina = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.2, 12), nero); guaina.position.y = 0.21; base.add(guaina);
+  const seduta = new THREE.Group(); seduta.name = 'sedia_seduta';
+  const asta = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.3, 10), ac); asta.position.y = 0.27;
+  const cuscino = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.045, 0.42), blu); cuscino.position.y = 0.4375;
+  const schienale = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.26, 0.04), blu); schienale.position.set(0, 0.76, 0.24);
+  const supporto = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.36, 0.02), ac); supporto.position.set(0, 0.58, 0.225);
+  seduta.add(asta, cuscino, schienale, supporto);
+  g.add(base, seduta);
+  return g;
+}
+
+/** Carica un modello di Blender e lo alleggerisce (vedi unisci.js); in caso di errore usa `riserva()`. */
+async function carica(loaderGLTF, url, nome, riserva) {
+  let g;
+  try { g = (await loaderGLTF.loadAsync(url)).scene; }
+  catch (e) { console.warn(`${nome}.glb non caricato, uso quello semplice:`, e.message || e); g = riserva(); }
+  g.name = nome;
+  return g;
+}
+
+/** Banco: un solo gruppo fermo, fuso in poche mesh (da ~40 disegni a uno per materiale). */
+export async function caricaBanco(loaderGLTF, url) {
+  const g = await carica(loaderGLTF, url, 'banco', creaBancoSemplice);
+  unisciStatici(g);
+  return g;
+}
+
+/**
+ * Sedia: due parti, base (resta sul pavimento) e seduta (si alza/abbassa con l'impostazione "Sedia"), ognuna fusa a parte.
+ * Restituisce il gruppo; la seduta e' `g.userData.seduta`.
+ */
+export async function caricaSedia(loaderGLTF, url) {
+  const g = await carica(loaderGLTF, url, 'sedia', creaSediaSemplice);
+  const seduta = g.getObjectByName('sedia_seduta');
+  const base = g.getObjectByName('sedia_base');
+  for (const parte of [base, seduta]) if (parte) {
+    // ogni parte diventa un gruppo con le sue mesh fuse (la seduta si sposta da sola)
+    // (il contenitore sta nell'origine della sedia: la sua posizione y e' proprio lo spostamento della seduta)
+    const contenitore = new THREE.Group(); contenitore.name = parte.name;
+    parte.parent.add(contenitore); contenitore.attach(parte); parte.name += '_parte';
+    unisciStatici(contenitore);
+  }
+  g.userData.seduta = g.getObjectByName('sedia_seduta');
+  return g;
 }

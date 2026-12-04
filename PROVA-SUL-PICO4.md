@@ -127,3 +127,18 @@ Da guardare e riferirmi:
 - Gesto in 2: soglie di battito sensate a 70-90 colpi al minuto?
 - I testi di critica e del cruscotto sono chiari? Il brano e' troppo lungo (circa 2,5-4 minuti)?
 - Controllo di un insegnante di musica: note, dinamiche e tempi rispetto alla partitura.
+
+## Scienze al banco: altezza da seduti, sedia, misure reali, leve, fluidita' (piattaforma v2.16, 2026-12-04)
+Apri `sviluppo.html`, entra in VR **da seduto** e apri le lezioni di scienze (Acqua, Molecole, DNA).
+1. **Altezza.** Il piano del banco deve stare piu' o meno dove sarebbe un tavolo vero davanti a te (circa 44 cm sotto gli occhi), non ad altezza occhi. Guarda in basso: c'e' la **sedia** blu sotto di te. Se non ti torna, premi **Ricentra** (o A/B) una volta, a testa dritta.
+2. **Sedia.** Rotellina > riga "Sedia": ▲ alza la sedia (il banco sembra piu' basso), ▼ la abbassa. Si sposta solo il tuo punto di vista rispetto al banco: la seduta si muove con te, banco e stanza restano dove sono. Al banco "Posizione" e "Distanza" sono bloccati (si sta seduti al banco); fuori dal banco tornano le tue impostazioni.
+3. **Oggetti piu' grandi e vicini (Acqua).** Esperimenti ingranditi (scala 0,85 invece di 0,65) e piu' vicini. Gli oggetti comuni hanno misure reali: flacone di sapone 17 cm, brocca 19 cm, contagocce 12 cm, spugna 10 cm, graffetta 33 mm, moneta da 2 euro, zolletta 16 mm, provetta 25 x 160 mm. Le molecole restano modelli ingranditi.
+4. **Leve (Acqua, Paradosso e Coesione).** La leva rossa della temperatura e quella verde "Legami H" scorrono in un binario: prendile e muovi la mano dove vuoi, non si staccano mai. La verde, lasciata, scatta su NO o SI'.
+5. **Molecole.** All'inizio gli atomi formano una nube in 3D davanti a te (alcuni piu' vicini, alcuni piu' lontani): si raggiungono tutti allungando il braccio?
+6. **Fluidita'.** Stanza, arredi, banco e sedia sono fusi in poche mesh (da circa 180 a circa 35 disegni per fotogramma) e l'immagine e' calcolata alla risoluzione consigliata dal visore (prima 1,3 volte) con i bordi a risoluzione ridotta. Gira la testa: scatta ancora?
+
+Da riferirmi:
+- Il banco ora e' all'altezza giusta? La sedia si vede e non da' fastidio? Serve regolarla?
+- Le proporzioni tra gli oggetti sono credibili? Qualcosa e' ancora troppo piccolo o troppo grande?
+- Le leve si usano bene? Il pomello si vede scorrere nel binario?
+- E' piu' fluido? Il testo dei pannelli si legge ancora bene (se e' meno nitido: `FATTORE_VR` 1.15 in `comune/piattaforma.js`)? Ai bordi della vista si nota la risoluzione ridotta?
