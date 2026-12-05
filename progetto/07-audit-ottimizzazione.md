@@ -8,7 +8,7 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
 | 1. Prestazioni (disegni, poligoni, texture, luci) | **fatta**, test passati; manca la prova sul Pico 4 e l'ok di Riccardo |
 | 2. Codice comune (duplicati scienze-vr/lezioni, struttura uniforme, superfluo) | **fatta** (2026-12-05), test passati; in attesa dell'ok di Riccardo |
 | 3. Interazione (mani e controller coerenti, meno bottoni, piu' oggetti afferrabili, menu coerenti) | **fatta** (2026-12-05, v2.18), test passati; in attesa dell'ok di Riccardo |
-| 4. Peso e caricamento (GLB, campioni audio, three.js) | da fare |
+| 4. Peso e caricamento (GLB, campioni audio, three.js) | **fatta** (2026-12-05, v2.19), test passati; in attesa dell'ok di Riccardo |
 
 ## Tappa 1: cosa e' cambiato (piattaforma v2.17)
 - `comune/istanze.js` (nuovo): **istanze automatiche**. Prima di ogni fotogramma la piattaforma cerca le mesh opache visibili che
@@ -44,6 +44,20 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
   da `controller.js` (pizzico = grilletto, pollice+medio = presa), nessuna lezione li tratta a parte (orchestra: bacchetta = indice, voluto).
 - Da provare sul Pico 4: tavola leggibile e raggiungibile col raggio da seduti (anche lantanidi e attinidi in basso), atomo sul banco,
   Legami sul banco; molecole con "Altra molecola".
+
+## Tappa 4: cosa e' cambiato (v2.19)
+- `strumenti/alleggerisci-glb.py` (nuovo): riduce le texture dentro un GLB (lato massimo 512, JPEG) e compatta i colori dei vertici
+  (da decimali a 4 byte, formato standard glTF). Geometrie, nomi e materiali identici.
+- Controller: profilo Pico 4 da 751 a 171 KB l'uno (texture PNG 1024 -> JPEG 512); profilo generico da 1,4 MB a 226 KB l'uno.
+- Orchestra: `orchestra.glb` 1292 -> 1052 KB, `sala.glb` 652 -> 525 KB (dopo `sorgenti-3d/orchestra/costruisci.py` rilanciare lo script).
+- `strumenti/test-xr/prova-peso.cjs` (nuovo): MB scaricati dal menu e da ogni lezione. Con l'emulatore (profilo generico) il menu passa
+  da 4,1 a 1,9 MB, le lezioni di scienze da 4,4-4,6 a 2,2-2,4 MB, l'orchestra da 8,2 a 5,7 MB. Sul Pico 4 (profilo pico-4) circa 1,2 MB
+  in meno a ogni prima apertura.
+- Lasciati com'erano: three.js (675 KB, GitHub Pages lo comprime a circa 170 KB; senza build non si puo' ridurre), campioni audio
+  (gia' Ogg compressi, circa 2 MB), `laboratorio-arredi.glb` (510 KB, senza colori ne' texture da compattare).
+- Idea non fatta, da decidere: un "service worker" che tiene i file nel visore (apertura quasi istantanea dalla seconda volta, anche con
+  rete scolastica lenta). Rischio: copie vecchie in cache, problema gia' visto; va fatto con cura e provato sul Pico.
+- Da provare sul Pico 4: controller ancora nitidi da vicino (texture 512), orchestra con gli stessi colori, tempo di apertura.
 
 ## Misure (disegni per occhio, emulatore; prima -> dopo)
 | Scena | prima | dopo |

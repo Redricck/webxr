@@ -214,6 +214,8 @@ Numeri che abbiamo, **tutti misurati su desktop o stimati, non sul Pico**:
 
 **Istanze automatiche e misura (v2.17, ramo `ottimizzazione-audit`, 2026-12-05):** `comune/istanze.js` disegna con una sola `InstancedMesh` le mesh opache che condividono geometria E materiale (almeno 4): per approfittarne, nelle lezioni riusare la stessa geometria e lo stesso materiale per gli oggetti uguali (cache per colore/elemento), mai `new Material` per ogni pezzo. Per molti quadrati con scritte diverse (tavola periodica): un atlante unico + `InstancedMesh` con attributo `uvOffset` (via `onBeforeCompile`) + `instanceColor`, e mesh invisibili (`material.visible = false`) per il raggio. Misura: `node strumenti/test-xr/prova-prestazioni.cjs` (disegni, triangoli, trasparenti, texture, shader, ms di logica per scena; i ms non valgono per il Pico). Dettagli e numeri: `progetto/07-audit-ottimizzazione.md`.
 
+**Peso dei GLB (v2.19):** `python strumenti/alleggerisci-glb.py <file.glb> [512] [85]` riduce le texture interne (JPEG, lato 512) e compatta `COLOR_0` in byte normalizzati; usarlo su ogni GLB nuovo e dopo ogni export dell'orchestra. Peso scaricato per pagina: `node strumenti/test-xr/prova-peso.cjs`. Non quantizzare normali/posizioni a mano: `mergeGeometries` (usato da `unisci.js` e `musicisti.js`) non accetta attributi interlacciati.
+
 Se il visore scatta, in ordine: togliere il riverbero (`campionatore.js`), ridurre i musicisti o le parti istanziate, abbassare le molecole.
 
 ## 8. Cosa provare a mano sul visore
