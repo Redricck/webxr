@@ -574,6 +574,12 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const daAprire = lezioni.find((x) => x.percorso === richiesta);
   if (daAprire) avviaLezione(daAprire);
 
+  // Copia dei file nel visore (sw.js nella cartella principale): dalla seconda apertura l'app parte subito anche con la rete
+  // lenta della scuola. Le pagine e i file senza numero di versione si chiedono sempre prima alla rete (niente copie vecchie).
+  if ('serviceWorker' in navigator && isSecureContext) {
+    navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).pathname).catch((e) => console.warn('Copia offline non attiva:', e?.message || e));
+  }
+
   // Per i test automatici da console / script (non serve all'utente).
   window.__piattaforma = { THREE, renderer, tempi, istanze, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
 }

@@ -59,6 +59,11 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
   rete scolastica lenta). Rischio: copie vecchie in cache, problema gia' visto; va fatto con cura e provato sul Pico.
 - Da provare sul Pico 4: controller ancora nitidi da vicino (texture 512), orchestra con gli stessi colori, tempo di apertura.
 
+## Copia offline (v2.20, chiesta da Riccardo dopo la tappa 4)
+- `sw.js` (service worker) registrato da `comune/piattaforma.js`: file con `?v=` dalla copia, pagine e file senza numero prima dalla rete, `comune/lib` e `comune/profili` dalla copia aggiornata in sottofondo. Interruttore `SPENTO` in `sw.js`. Dettagli in `PUBBLICAZIONE.md`.
+- Test `prova-cache.cjs`: seconda apertura 0 file numerati riscaricati, apertura senza rete ok, versione nuova scaricata e copia vecchia tolta.
+- Da provare sul Pico 4: seconda apertura piu' veloce; dopo una pubblicazione nuova compare la versione nuova (Impostazioni).
+
 ## Misure (disegni per occhio, emulatore; prima -> dopo)
 | Scena | prima | dopo |
 |---|---|---|

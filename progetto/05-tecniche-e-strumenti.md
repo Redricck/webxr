@@ -216,6 +216,8 @@ Numeri che abbiamo, **tutti misurati su desktop o stimati, non sul Pico**:
 
 **Peso dei GLB (v2.19):** `python strumenti/alleggerisci-glb.py <file.glb> [512] [85]` riduce le texture interne (JPEG, lato 512) e compatta `COLOR_0` in byte normalizzati; usarlo su ogni GLB nuovo e dopo ogni export dell'orchestra. Peso scaricato per pagina: `node strumenti/test-xr/prova-peso.cjs`. Non quantizzare normali/posizioni a mano: `mergeGeometries` (usato da `unisci.js` e `musicisti.js`) non accetta attributi interlacciati.
 
+**Copia offline (v2.20):** `sw.js` + `prova-cache.cjs`; regola: ogni pubblicazione cambia la versione, se no il visore resta con i file vecchi. Interruttore `SPENTO`. Vedi `PUBBLICAZIONE.md`.
+
 Se il visore scatta, in ordine: togliere il riverbero (`campionatore.js`), ridurre i musicisti o le parti istanziate, abbassare le molecole.
 
 ## 8. Cosa provare a mano sul visore
