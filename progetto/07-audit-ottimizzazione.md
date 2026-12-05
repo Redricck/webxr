@@ -7,7 +7,7 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
 |---|---|
 | 1. Prestazioni (disegni, poligoni, texture, luci) | **fatta**, test passati; manca la prova sul Pico 4 e l'ok di Riccardo |
 | 2. Codice comune (duplicati scienze-vr/lezioni, struttura uniforme, superfluo) | **fatta** (2026-12-05), test passati; in attesa dell'ok di Riccardo |
-| 3. Interazione (mani e controller coerenti, meno bottoni, piu' oggetti afferrabili, menu coerenti) | da fare |
+| 3. Interazione (mani e controller coerenti, meno bottoni, piu' oggetti afferrabili, menu coerenti) | **fatta** (2026-12-05, v2.18), test passati; in attesa dell'ok di Riccardo |
 | 4. Peso e caricamento (GLB, campioni audio, three.js) | da fare |
 
 ## Tappa 1: cosa e' cambiato (piattaforma v2.17)
@@ -33,6 +33,17 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
   e una sezione Prestazioni. Il modello e' stato provato aggiungendolo per un momento al catalogo (37 controlli, 0 errori).
 - Non toccati: `scienze-vr/` (resta finche' Riccardo non approva le lezioni migrate: e' il duplicato piu' grosso, circa 170 KB di codice),
   `comune/stile.js` (decisione di Riccardo), riserve dell'orchestra (`orchestra.js`, `sintetizzatore.js`).
+
+## Tappa 3: cosa e' cambiato (v2.18)
+- Tavola periodica **al banco**, come le altre lezioni di scienze: si sta seduti, la tavola e' un cartellone dietro il banco (alzata a 2,05 m
+  per non essere coperta), il modello dell'atomo (scala 0,6) e il pannello delle informazioni stanno sul piano, gli atomi dei Legami partono
+  sul piano (`yAtomi`, `zAtomi` in `legami.js`). Pulsanti nella colonna a destra (`ctx.colonna`): Famiglie, Sfida, Legami; nei Legami
+  la stessa colonna mostra i 5 casi, Ricomincia e "◀ Tavola" (2 colonne). Il modello dell'atomo si prende anche col grilletto.
+- Molecole: da 12 pulsanti a 3. "Altra molecola ▶" passa alla successiva (10 in elenco), poi Ricomincia e Sfida; la guida dice "n di 10".
+- Coerenza: tutte le lezioni di scienze hanno pannello in alto a sinistra e scelte in colonna a destra; mani e controller passano gia' tutti
+  da `controller.js` (pizzico = grilletto, pollice+medio = presa), nessuna lezione li tratta a parte (orchestra: bacchetta = indice, voluto).
+- Da provare sul Pico 4: tavola leggibile e raggiungibile col raggio da seduti (anche lantanidi e attinidi in basso), atomo sul banco,
+  Legami sul banco; molecole con "Altra molecola".
 
 ## Misure (disegni per occhio, emulatore; prima -> dopo)
 | Scena | prima | dopo |

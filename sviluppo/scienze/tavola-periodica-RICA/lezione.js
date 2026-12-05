@@ -9,54 +9,62 @@ export default {
     const { ModuloTavola } = await ctx.importa('./tavola.js');
     const { ModuloLegami, CASI } = await ctx.importa('./legami.js');
     const dati = await ctx.leggiJson('tavola.json');
+    // Al banco da seduti (come le altre lezioni di scienze). Scala 1 e nessuno spostamento: la tavola e' un grande cartellone
+    // appeso dietro il banco; il modello dell'atomo, il pannello e gli atomi dei Legami stanno sul piano, a portata di mano.
+    const banco = await ctx.banco({ scala: 1, pivot: [0, 1.36, -0.6], sopra: 0, zCentro: -0.6 });
+    const piano = banco.BANCO.y;
     // I moduli usano il gruppo della lezione come "scena": a fine lezione basta togliere il gruppo
     tavola = new ModuloTavola(gruppo, dati); tavola.suoni = ctx.audio;
     legami = new ModuloLegami(gruppo, dati); legami.suoni = ctx.audio;
+    legami.yAtomi = piano + 0.2; legami.zAtomi = -0.6;
+    tavola.tabella.position.y = 2.05;                                     // cartellone alzato: il banco non ne copre la parte bassa
+    tavola.atomo.position.set(0.22, piano + 0.2, -0.58); tavola.atomo.rotation.x = -0.2; tavola.atomo.scale.setScalar(0.6);
+    ctx.pannello({ esistente: tavola.pannello, scala: 0.55, pos: [-0.52, piano + 0.3, -0.66] });   // informazioni: a sinistra, sul banco
+    ctx.pannello({ esistente: legami.pannello, scala: 0.8 });
 
-    // Pulsanti (Ricentra, Menu e rotellina sono nella barra della piattaforma)
-    const inclina = -0.6;
-    const btnFamiglie = ctx.pulsante('Famiglie', 0.3, 0.12, new THREE.Vector3(-0.1, 0.85, -0.55), () => {
+    // Pulsanti nella colonna a destra del banco, come nelle altre lezioni (Ricentra, Menu e rotellina sono nella barra della piattaforma)
+    const colTavola = ctx.colonna({ x: 0.66, y: 1.76, z: -0.7, larghezza: 0.26 });
+    const btnFamiglie = colTavola.aggiungi('Famiglie', () => {
       if (tavola.sfida) return;
       const cat = tavola.prossimaFamiglia(); btnFamiglie.imposta(cat ? 'selezionato' : 'normale', 'Famiglie');
-    }, gruppo, inclina);
-    const btnSfida = ctx.pulsante('Sfida', 0.22, 0.12, new THREE.Vector3(0.2, 0.85, -0.55), () => {
+    });
+    const btnSfida = colTavola.aggiungi('Sfida', () => {
       if (tavola.sfida) { tavola.fermaSfida(); btnSfida.imposta('normale', 'Sfida'); }
       else { tavola.avviaSfida(5); btnSfida.imposta('selezionato', 'Esci'); btnFamiglie.imposta('normale', 'Famiglie'); }
-    }, gruppo, inclina);
-    tavola.alFineSfida = (punti, max) => { ctx.registraPunti(punti, max); btnSfida.imposta('normale', 'Sfida'); };
-    // Vista "Legami": pulsante nella barra + riga di casi sopra la barra
-    const btnLegami = ctx.pulsante('Legami', 0.26, 0.12, new THREE.Vector3(-0.42, 0.85, -0.55), () => { if (legami.attivo) chiudiLegami(); else apriLegami('H2'); }, gruppo, inclina);
-    const gruppoCasi = new THREE.Group(); gruppo.add(gruppoCasi); gruppoCasi.visible = false;
-    const bottoniCasi = {};
-    Object.entries(CASI).forEach(([k, c], i) => {
-      bottoniCasi[k] = ctx.pulsante(c.formula, 0.19, 0.12, new THREE.Vector3(-0.5 + i * 0.21, 0.99, -0.6), () => apriLegami(k), gruppoCasi, inclina);
     });
-    ctx.pulsante('Ricomincia', 0.26, 0.12, new THREE.Vector3(0.62, 0.99, -0.6), () => legami.avvia(legami.caso), gruppoCasi, inclina);
+    tavola.alFineSfida = (punti, max) => { ctx.registraPunti(punti, max); btnSfida.imposta('normale', 'Sfida'); };
+    colTavola.aggiungi('Legami', () => apriLegami('H2'));
+    // Vista "Legami": i casi, Ricomincia e il ritorno alla tavola, nella stessa colonna (al posto dei pulsanti della tavola)
+    const colLegami = ctx.colonna({ x: 0.56, y: 1.8, z: -0.7, colonne: 2, larghezza: 0.2, passoX: 0.21 });
+    const bottoniCasi = {};
+    Object.entries(CASI).forEach(([k, c]) => { bottoniCasi[k] = colLegami.aggiungi(c.formula, () => apriLegami(k)); });
+    colLegami.aggiungi('Ricomincia', () => legami.avvia(legami.caso));
+    colLegami.aggiungi('◀ Tavola', () => chiudiLegami());
+    const mostraColonna = (col, si) => { for (const b of col.pulsanti) b.mesh.visible = si; };
+    mostraColonna(colLegami, false);
 
     function apriLegami(caso) {
       tavola.mostra(true);
       for (const o of [tavola.tabella, tavola.atomo, tavola.pannello.mesh]) o.visible = false;
-      btnFamiglie.mesh.visible = false; btnSfida.mesh.visible = false; gruppoCasi.visible = true;
-      btnLegami.imposta('selezionato', 'Tavola');
-      for (const [k, b] of Object.entries(bottoniCasi)) b.imposta(k === caso ? 'selezionato' : 'normale');
+      mostraColonna(colTavola, false); mostraColonna(colLegami, true);
+      colLegami.scegli(bottoniCasi[caso], Object.values(bottoniCasi));
       legami.mostra(true); legami.avvia(caso);
-      ctx.vista(new THREE.Vector3(0, 1.3, -0.8), 1.2, 0, 0.1);
-      ctx.guida('<b>Legami.</b> Prendi gli atomi (nucleo e elettroni esterni arancioni), avvicinali e lasciali: guarda cosa fanno gli elettroni. Scegli il caso con i pulsanti in basso.');
+      ctx.vista(new THREE.Vector3(0, piano + 0.15, -0.6), 1.0, 0, 0.4);
+      ctx.guida('<b>Legami.</b> Prendi gli atomi (nucleo e elettroni esterni arancioni), avvicinali e lasciali: guarda cosa fanno gli elettroni. Scegli il caso con i pulsanti a destra.');
     }
     function chiudiLegami() {
       legami.mostra(false);
       for (const o of [tavola.tabella, tavola.atomo, tavola.pannello.mesh]) o.visible = true;
-      btnFamiglie.mesh.visible = true; btnSfida.mesh.visible = true; gruppoCasi.visible = false;
-      btnLegami.imposta('normale', 'Legami');
+      mostraColonna(colTavola, true); mostraColonna(colLegami, false);
       apriTavola();
     }
     function apriTavola() {
-      ctx.vista(new THREE.Vector3(0, 1.55, -1.0), 1.9, 0, 0.1);
+      ctx.vista(new THREE.Vector3(0, 1.85, -0.9), 1.6, 0, 0.1);
       ctx.guida('<b>Tavola periodica.</b> Clicca un elemento per vedere le informazioni e il modello dell\'atomo (gli elettroni esterni sono arancioni). Visore: punta e premi il grilletto.');
     }
 
     ctx.interazione = {
-      afferrabili: () => legami.afferrabili,           // si prendono solo gli atomi della vista Legami
+      afferrabili: () => (legami.attivo ? legami.afferrabili : [tavola.atomo]),   // Legami: gli atomi; tavola: il modello dell'atomo (anche col grilletto)
       alAfferra: (o) => legami.alAfferra(o),
       alRilascio: (o) => legami.alRilascio(o),
       premibili: () => tavola.celle,                   // anche le caselle si premono col raggio

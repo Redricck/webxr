@@ -34,6 +34,7 @@ export class ModuloLegami {
     this.attivo = false; this.caso = null; this.fase = 'idle'; this.legato = false;
     this.atomi = []; this.elettroni = []; this.legamiCov = []; this.trasf = [];
     this.rot = 0;
+    this.yAtomi = 1.3; this.zAtomi = -0.8;   // dove partono gli atomi (la lezione li mette sul banco)
     this.suoni = null;
     this.pannello = new PannelloTesto(0.95, 0.52, 1024);
     this.pannello.mesh.position.set(0, 1.78, -0.95);
@@ -90,7 +91,7 @@ export class ModuloLegami {
       g.userData = { simbolo, dati, valenza, slots: simbolo === 'H' ? 2 : 8, guscio, anello, etichetta, usati: 0, carica: 0 };
       // Posizione di partenza sul bancone, distribuiti lungo x (se sono 3 l'atomo centrale sta in mezzo)
       const x = n === 2 ? (i === 0 ? -0.3 : 0.3) : (i === 0 ? 0 : (i === 1 ? -0.38 : 0.38));
-      g.position.set(x, 1.3 - (n === 3 && i > 0 ? 0.1 : 0), -0.8);
+      g.position.set(x, this.yAtomi - (n === 3 && i > 0 ? 0.1 : 0), this.zAtomi);
       this.scena.add(g);
       this.atomi.push(g);
       for (let k = 0; k < valenza; k++) {

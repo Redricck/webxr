@@ -19,22 +19,24 @@ export default {
 
     // Pulsanti: una scelta di molecole su due file, Ricomincia, Sfida (Ricentra, Menu e rotellina sono nella barra della piattaforma)
     // Pulsanti in una griglia a destra del banco (2 colonne), girati verso gli occhi: non coprono gli atomi
-    const bottoni = {};
-    const col = ctx.colonna({ colonne: 2, larghezza: 0.19, passoX: 0.2 });
-    Object.keys(note).filter((k) => !k.startsWith('_')).forEach((formula) => {
-      bottoni[formula] = col.aggiungi(formula.replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[c]), () => apri(formula));
-    });
-    col.aggiungi('Ricomincia', () => modulo.avvia(null));
+    // Pochi pulsanti (v2.18): invece di 10 pulsanti, uno per molecola, un solo "Altra molecola" che passa alla successiva.
+    // Il pannello dice quale molecola costruire e a che punto si e' dell'elenco.
+    const formule = Object.keys(note).filter((k) => !k.startsWith('_'));
+    let indice = 0;
+    const col = ctx.colonna({ larghezza: 0.3 });
+    col.aggiungi('Altra molecola ▶', () => apri((indice + 1) % formule.length));
+    col.aggiungi('Ricomincia', () => apri(indice));
     const btnSfida = col.aggiungi('Sfida', () => {
-      if (modulo.sfida) { modulo.fermaSfida(); btnSfida.imposta('normale', 'Sfida'); }
-      else { modulo.avviaSfida(5); btnSfida.imposta('selezionato', 'Sfida: esci'); col.scegli(null, Object.values(bottoni)); }
+      if (modulo.sfida) { modulo.fermaSfida(); btnSfida.imposta('normale', 'Sfida'); apri(indice); }
+      else { modulo.avviaSfida(5); btnSfida.imposta('selezionato', 'Sfida: esci'); }
     });
     modulo.alFineSfida = (punti, max) => { ctx.registraPunti(punti, max); btnSfida.imposta('normale', 'Sfida'); };
 
-    function apri(formula) {
-      col.scegli(bottoni[formula], Object.values(bottoni));
+    function apri(i) {
+      indice = i;
       modulo.sfida = null; btnSfida.imposta('normale', 'Sfida');
-      modulo.avvia(null, undefined, formula);
+      modulo.avvia(null, undefined, formule[i]);
+      ctx.guida(`<b>Costruisci la molecola (${i + 1} di ${formule.length}).</b> Trascina un atomo e avvicinalo a un altro per legarli; trascina lo sfondo per ruotare, rotella per lo zoom. Visore: grilletto o presa per afferrare.`);
     }
 
     ctx.interazione = {
@@ -45,8 +47,7 @@ export default {
       blocco: (colpito) => modulo.blocco(colpito),   // la molecola intera si prende con la presa laterale
     };
     ctx.vista(new THREE.Vector3(0, 1.5, -0.5), 1.0, 0, 0.4);   // vista desktop: sul banco
-    ctx.guida('<b>Costruisci la molecola.</b> Trascina un atomo e avvicinalo a un altro per legarli; trascina lo sfondo per ruotare, rotella per lo zoom. Visore: grilletto o presa per afferrare.');
-    apri('H2O');
+    apri(0);
   },
 
   aggiorna() { modulo?.aggiorna(); },
