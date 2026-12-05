@@ -1,10 +1,9 @@
 // Lezione "L'acqua e le sue proprieta'" (ex modulo 4 di scienze-vr), nel formato delle lezioni della piattaforma.
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). La simulazione e' in acqua.js, i testi in acqua.json (dalla bozza di lezione),
-// i dati delle elettronegativita' in tavola.json, i modelli 3D (fatti in Blender) in modelli/.
+// i dati di H, O e S (elettronegativita') in elementi-acqua.json (estratto di tavola.json della tavola periodica, stessa fonte), i modelli 3D (fatti in Blender) in modelli/.
 // Nel banco niente pulsanti: ogni esperimento si fa afferrando oggetti, e la guida passo-passo e' nel pannello.
 // In basso restano solo i pulsanti per passare da un esperimento all'altro (Ricentra, Menu e Impostazioni sono nella barra della piattaforma).
 let acqua = null;
-const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0);
 
 export default {
   async avvia(ctx) {
@@ -15,13 +14,12 @@ export default {
     const banco = await ctx.banco({ scala: 0.85, pivot: [0, 1.02, -0.8], zCentro: -0.5 });
     const { ModuloAcqua, VISTE_ACQUA, NOMI_VISTE_ACQUA } = await ctx.importa('./acqua.js');
     const dati = await ctx.leggiJson('acqua.json');
-    const tavola = await ctx.leggiJson('tavola.json');
+    const tavola = await ctx.leggiJson('elementi-acqua.json');   // solo H, O, S: 1 KB invece di 31
     // Il modulo usa il gruppo della lezione come "scena": a fine lezione basta togliere il gruppo
     acqua = new ModuloAcqua(gruppo, dati, tavola);
     acqua.scalaMondo = banco.scala;   // per dare agli oggetti comuni le loro misure reali
     // Pannello della guida: in alto a sinistra, girato verso lo studente, cosi' non copre il banco
-    const pm = acqua.pannello.mesh; ctx.ambiente.add(pm);
-    pm.position.set(-0.34, 1.96, -0.9); pm.scale.setScalar(0.7); pm.lookAt(0, 1.8, 0);
+    ctx.pannello({ esistente: acqua.pannello, scala: 0.7 });
     window.__acqua = acqua;   // solo per i test automatici
     await acqua.caricaModelli();   // modelli 3D di Blender (se mancano, resta il disegno semplice)
     acqua.suoni = ctx.audio;
@@ -29,17 +27,15 @@ export default {
 
     // Pulsanti degli esperimenti + Sfida: una colonna a destra del banco, girata verso gli occhi (non copre nulla e non si preme per sbaglio)
     const bottoni = {};
-    const colonna = (b, i) => { b.mesh.position.set(0.74, 2.0 - i * 0.085, -0.8); b.mesh.lookAt(0, 1.8, 0); return b; };
-    VISTE_ACQUA.forEach((v, i) => {
-      bottoni[v] = colonna(ctx.pulsante(NOMI_VISTE_ACQUA[v], 0.32, 0.078, new THREE.Vector3(), () => apri(v), ctx.ambiente), i);
-    });
-    const btnSfida = colonna(ctx.pulsante('Sfida', 0.32, 0.078, new THREE.Vector3(), () => {
+    const col = ctx.colonna({ x: 0.74 });
+    VISTE_ACQUA.forEach((v) => { bottoni[v] = col.aggiungi(NOMI_VISTE_ACQUA[v], () => apri(v)); });
+    const btnSfida = col.aggiungi('Sfida', () => {
       if (acqua.sfida) { apri(acqua.vistaPrima || 'paradosso'); return; }
       acqua.vistaPrima = acqua.vista; acqua.avviaSfida(6);
-      btnSfida.imposta('selezionato', 'Esci'); for (const b of Object.values(bottoni)) b.imposta('normale');
+      col.scegli(null); btnSfida.imposta('selezionato', 'Esci');
       ctx.guida('<b>L\'acqua · Sfida.</b> Rispondi alle domande: i pallini sopra le risposte mostrano a che punto sei.');
-    }, ctx.ambiente), VISTE_ACQUA.length);
-    acqua.alFineSfida = (punti, max) => { ctx.registraStelle(stelleDa(punti, max)); btnSfida.imposta('normale', 'Sfida'); };
+    });
+    acqua.alFineSfida = (punti, max) => { ctx.registraPunti(punti, max); btnSfida.imposta('normale', 'Sfida'); };
 
     // La riga di aiuto del desktop ripete il passo corrente della guida
     let vistaCorrente = 'paradosso';
@@ -48,8 +44,7 @@ export default {
     function apri(vista) {
       vistaCorrente = vista;
       acqua.mostra(true); acqua.avvia(vista);
-      for (const [v, b] of Object.entries(bottoni)) b.imposta(v === vista ? 'selezionato' : 'normale');
-      btnSfida.imposta('normale', 'Sfida');
+      col.scegli(bottoni[vista]); btnSfida.imposta('normale', 'Sfida');
       ctx.vista(new THREE.Vector3(0, 1.45, -0.62), 1.0, 0, 0.45);   // vista desktop: dall'alto, sul banco
     }
 

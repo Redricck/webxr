@@ -1,7 +1,5 @@
 // Lezione "DNA: appaia le basi" (ex modulo 3 di scienze-vr), nel formato delle lezioni della piattaforma.
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). Il codice della simulazione e' in dna.js, i dati in dna.json.
-import { PannelloTesto } from 'comune/pannello.js';
-
 let dna = null, pannello = null;
 
 export default {
@@ -13,9 +11,7 @@ export default {
     const dati = await ctx.leggiJson('dna.json');
 
     // Pannello del riscontro, a sinistra e girato verso lo studente
-    pannello = new PannelloTesto(0.75, 0.7, 1024);
-    ctx.ambiente.add(pannello.mesh);   // in alto a sinistra, girato verso lo studente
-    pannello.mesh.position.set(-0.5, 1.9, -0.8); pannello.mesh.lookAt(0, 1.8, 0);
+    pannello = ctx.pannello({ larghezza: 0.75, altezza: 0.7, px: 1024, scala: 1, pos: [-0.5, 1.9, -0.8] });
 
     dna = new ModuloDna(gruppo, dati, pannello);
     dna.suoni = ctx.audio;
@@ -23,13 +19,13 @@ export default {
 
     // Pulsanti della lezione (Ricentra, Menu e rotellina sono gia' nella barra della piattaforma)
     // A destra del banco, girati verso gli occhi (non coprono i pezzi)
-    const colonna = (b, i) => { b.mesh.position.set(0.6, 1.98 - i * 0.09, -0.84); b.mesh.lookAt(0, 1.8, 0); return b; };
-    colonna(ctx.pulsante('Nuova sequenza', 0.34, 0.078, new THREE.Vector3(), () => dna.avvia(), ctx.ambiente), 0);
-    const btnModo = colonna(ctx.pulsante('Replicazione', 0.34, 0.078, new THREE.Vector3(), () => {
+    const col = ctx.colonna({ y: 1.98, z: -0.84, passo: 0.09, larghezza: 0.34 });
+    col.aggiungi('Nuova sequenza', () => dna.avvia());
+    const btnModo = col.aggiungi('Replicazione', () => {
       const nuovo = dna.modo === 'replicazione' ? 'trascrizione' : 'replicazione';
       btnModo.imposta('normale', nuovo === 'replicazione' ? 'Replicazione' : 'Trascrizione RNA');
       dna.avvia(nuovo);
-    }, ctx.ambiente), 1);
+    });
 
     ctx.interazione = {
       afferrabili: () => dna.pezzi,

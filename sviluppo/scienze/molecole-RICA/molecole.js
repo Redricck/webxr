@@ -7,6 +7,7 @@
 //  - se uno dei due atomi e' gia' completo il legame viene rifiutato ("troppi legami");
 //  - tirando un atomo lontano dal compagno e rilasciandolo il legame si rompe.
 import * as THREE from 'three';
+import { scrittaSprite } from 'comune/pannello.js';
 
 const SCALA_RAGGIO = 0.0012;      // metri per ogni picometro di raggio covalente (ingrandimento didattico)
 const FATTORE_LEGAME = 1.35;      // lunghezza legame = somma dei raggi * fattore
@@ -104,11 +105,10 @@ export class ModuloMolecole {
     const sfera = new THREE.Mesh(this.geoSfera, this._materialeAtomo(simbolo, dati.colore_cpk));
     sfera.scale.setScalar(raggio);
     g.add(sfera);
-    // Etichetta con il simbolo, sempre rivolta verso chi guarda
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._testoSimbolo(simbolo, dati.colore_cpk), depthTest: false }));
-    sprite.scale.setScalar(raggio * 1.2);
-    sprite.renderOrder = 10;
-    sprite.raycast = () => {};   // le etichette non si puntano (in VR il raycaster non ha camera: gli Sprite darebbero errore)
+    // Etichetta con il simbolo, sempre rivolta verso chi guarda (testo scuro su atomi chiari e viceversa; condivisa: comune/pannello.js)
+    const col = new THREE.Color(dati.colore_cpk);
+    const sprite = scrittaSprite(simbolo, { colore: (col.r * 0.3 + col.g * 0.59 + col.b * 0.11) > 0.55 ? '#111' : '#fff', contorno: 0,
+      px: 84, w: 128, h: 128, yTesto: 70 / 128, larghezza: raggio * 1.2, sopraTutto: true });
     g.add(sprite);
     g.position.copy(posizione);
     g.userData = { simbolo, valenza: dati.valenza, raggio, esterni: dati.elettroni_esterni };
@@ -117,17 +117,6 @@ export class ModuloMolecole {
     return g;
   }
 
-  _testoSimbolo(testo, colore) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const x = c.getContext('2d');
-    x.font = 'bold 84px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    // Testo scuro su atomi chiari e viceversa
-    const col = new THREE.Color(colore);
-    x.fillStyle = (col.r * 0.3 + col.g * 0.59 + col.b * 0.11) > 0.55 ? '#111' : '#fff';
-    x.fillText(testo, 64, 70);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
 
   /**
    * Blocco "molecola intera" per la presa laterale: se la parte colpita e' un atomo legato (o un legame),

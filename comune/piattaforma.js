@@ -23,6 +23,7 @@ import { Istanziatore } from './istanze.js';
 import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 
 const AUTORE_PIATTAFORMA = 'Riccardo Callà';
+const OCCHI_BANCO = new THREE.Vector3(0, 1.8, 0);   // dove guardano pannelli e pulsanti attorno al banco (occhi da seduti)
 
 /**
  * Avvia la piattaforma.
@@ -353,6 +354,36 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
       vista: (bersaglio, raggio, az = 0, el = 0.1) => vistaDesktop?.impostaVista(bersaglio, raggio, az, el),
       /** Salva le stelle migliori (0-3) di questa lezione nel browser. */
       registraStelle: (n) => { salvaProgresso(idLezione(l), n); aggiornaMenu(); },
+      /** Come registraStelle, ma dai punti di una sfida: 90% = 3 stelle, 60% = 2, 30% = 1. */
+      registraPunti: (punti, max) => ctx.registraStelle(punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0),
+      /**
+       * Pannello di testo della lezione, in alto a sinistra del banco e girato verso gli occhi (non copre gli esperimenti).
+       * Crea un PannelloTesto nuovo, oppure sistema quello passato in `esistente`. Restituisce il pannello.
+       */
+      pannello: ({ esistente = null, larghezza = 1.0, altezza = 0.5, px = 1280, scala = 0.9, pos = [-0.34, 1.96, -0.9] } = {}) => {
+        const p = esistente || new PannelloTesto(larghezza, altezza, px);
+        ambiente.add(p.mesh); p.mesh.position.set(...pos); p.mesh.scale.setScalar(scala); p.mesh.lookAt(OCCHI_BANCO);
+        return p;
+      },
+      /**
+       * Colonna (o griglia con `colonne` > 1) di pulsanti a destra del banco, girati verso gli occhi: e' il posto standard
+       * delle scelte della lezione (esperimenti, Ricomincia, Sfida). Uso:
+       *   const col = ctx.colonna({ larghezza: 0.32 });  const b = col.aggiungi('Coesione', () => ...);  col.scegli(b);
+       * `scegli(b)` evidenzia b e spegne gli altri pulsanti della colonna (scelta esclusiva).
+       */
+      colonna: ({ x = 0.6, y = 2.0, z = -0.8, passo = 0.085, colonne = 1, larghezza = 0.32, altezza = 0.078, passoX = null } = {}) => {
+        const pulsanti = [];
+        return {
+          pulsanti,
+          aggiungi(testo, azione) {
+            const i = pulsanti.length, b = nuovoPulsante(bottoni, testo, larghezza, altezza, new THREE.Vector3(), azione, ambiente);
+            b.mesh.position.set(x + (i % colonne) * (passoX ?? larghezza + 0.01), y - Math.floor(i / colonne) * passo, z);
+            b.mesh.lookAt(OCCHI_BANCO);
+            pulsanti.push(b); return b;
+          },
+          scegli(b, tra = pulsanti) { for (const p of tra) if (p.stato !== 'disattivo') p.imposta(p === b ? 'selezionato' : 'normale'); },
+        };
+      },
       vibra: (o, intensita, ms) => controller.vibraOggetto(o, intensita, ms),
       ricentra: () => controller.richiediRicentra(),
       /**

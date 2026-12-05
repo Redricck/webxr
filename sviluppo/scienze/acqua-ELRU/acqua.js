@@ -18,7 +18,7 @@
 // Piu' la "Sfida": 6 domande (una per proprieta' + 2 sul paradosso), 2 punti al primo tentativo, 1 al secondo.
 // Geometrie leggere (sfere a pochi segmenti, materiali condivisi) per il visore.
 import * as THREE from 'three';
-import { PannelloTesto } from 'comune/pannello.js';
+import { PannelloTesto, scrittaSprite } from 'comune/pannello.js';
 import { Pulsante3D } from 'comune/menu.js';
 import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 import { Cursore, creaLevetta, creaBinario } from 'comune/cursore.js';
@@ -66,7 +66,7 @@ const FINE = {
 };
 
 export class ModuloAcqua {
-  /** @param scena, dati = dati/acqua.json, tavola = dati/tavola.json (per le elettronegativita') */
+  /** @param scena, dati = dati/acqua.json, tavola = elementi-acqua.json (H, O, S con le elettronegativita') */
   constructor(scena, dati, tavola) {
     this.scena = scena; this.dati = dati;
     this.en = Object.fromEntries(tavola.filter((e) => ['H', 'O', 'S'].includes(e.simbolo)).map((e) => [e.simbolo, e]));
@@ -215,7 +215,7 @@ export class ModuloAcqua {
     for (const m of this.molecole) m.g.parent?.remove(m.g);
     for (const o of this.oggetti) o.parent?.remove(o);
     for (const d of this.gocce) d.mesh.parent?.remove(d.mesh);
-    this.radice.traverse((o) => { if (o.isSprite) o.material.map.dispose(); });
+    // (le scritte non si liberano: sono condivise e le gestisce scrittaSprite in comune/pannello.js)
     this.radice.clear();
     for (const f of this.frecce) { f.etichetta = null; f.testo = ''; }
     this.molecole = []; this.oggetti = []; this.siti = []; this.evidenziate = []; this.gocce = []; this.premibiliVista = [];
@@ -377,24 +377,15 @@ export class ModuloAcqua {
     return m;
   }
 
-  /** Scritta sempre leggibile (sprite). */
+  /** Scritta sempre leggibile (sprite, condivisa tra scritte uguali: vedi scrittaSprite in comune/pannello.js). */
   _etichetta(testo, colore = '#ffffff', larghezza = 0.22) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 112;
-    const x = c.getContext('2d');
-    x.font = 'bold 56px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    const w = x.measureText(testo).width; if (w > 490) { x.font = `bold ${Math.floor(56 * 490 / w)}px sans-serif`; }
-    x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeText(testo, 256, 58);
-    x.fillStyle = colore; x.fillText(testo, 256, 58);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, depthWrite: false }));
-    s.scale.set(larghezza, larghezza * 112 / 512, 1); s.raycast = () => {};
-    return s;
+    return scrittaSprite(testo, { colore, larghezza, px: 56, w: 512, h: 112, yTesto: 58 / 112, contorno: 10 });
   }
   _scritta(testo, pos, colore, larghezza) { const s = this._etichetta(testo, colore, larghezza * 1.35); s.position.copy(pos); this.radice.add(s); return s; }
   /** Sostituisce una scritta con un nuovo testo (stessa posizione). */
   _riscrivi(vecchia, testo, colore, larghezza) {
     const n = this._scritta(testo, vecchia.position, colore, larghezza);
-    this.radice.remove(vecchia); vecchia.material.map.dispose();
+    this.radice.remove(vecchia);   // la texture non si libera: e' condivisa con le scritte uguali
     return n;
   }
 
@@ -1173,7 +1164,7 @@ export class ModuloAcqua {
       const testo = forte ? (somma.y < -0.3 ? 'risultante verso l\'interno' : 'risultante non nulla') : 'risultante ≈ 0';
       if (m.tenuta) this._evento(forte ? (somma.y < -0.3 ? 'superficie' : null) : 'interna');
       if (testo !== F.testo || !F.etichetta) {
-        if (F.etichetta) { this.radice.remove(F.etichetta); F.etichetta.material.map.dispose(); }
+        if (F.etichetta) this.radice.remove(F.etichetta);
         F.etichetta = this._etichetta(testo, forte ? '#ffd23f' : '#9fd8ff', 0.3); this.radice.add(F.etichetta); F.testo = testo;
       }
       F.etichetta.visible = true;

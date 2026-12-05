@@ -7,6 +7,7 @@
 // Modello semplificato: i due filamenti sono sfasati di 150 gradi (come nel DNA reale, dove ci sono
 // solco maggiore e minore) e le dimensioni sono ingrandite.
 import * as THREE from 'three';
+import { scrittaSprite } from 'comune/pannello.js';
 
 const N = 12;                        // coppie di basi
 const SCALA = 0.17;                  // metri per ogni nanometro reale (ingrandimento didattico)
@@ -142,22 +143,7 @@ export class ModuloDna {
   }
 
   _etichetta(lettera) {
-    this._matLettere ??= {};
-    if (!this._matLettere[lettera]) this._matLettere[lettera] = new THREE.SpriteMaterial({ map: this._texLettera(lettera), depthTest: false });
-    const s = new THREE.Sprite(this._matLettere[lettera]);
-    s.scale.setScalar(0.05); s.renderOrder = 10;
-    s.raycast = () => {};   // le etichette non si puntano (in VR il raycaster non ha camera: gli Sprite darebbero errore)
-    return s;
-  }
-
-  _texLettera(lettera) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const x = c.getContext('2d');
-    x.font = 'bold 100px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 12; x.strokeStyle = '#000'; x.strokeText(lettera, 64, 70);
-    x.fillStyle = '#fff'; x.fillText(lettera, 64, 70);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    return scrittaSprite(lettera, { px: 100, w: 128, h: 128, yTesto: 70 / 128, contorno: 12, coloreContorno: '#000', larghezza: 0.05, sopraTutto: true });
   }
 
   /** Un pezzo del filamento complementare: sfera della dorsale (origine) + asta verso +x. */

@@ -69,3 +69,50 @@ export class PannelloTesto {
     return linee;
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Scritte brevi sempre rivolte verso chi guarda (sprite): simboli degli atomi, etichette, valori.
+// Prima ogni lezione aveva la sua copia di questo codice e creava una texture nuova per ogni scritta, anche uguale:
+// qui scritte identiche (stesso testo e stesso stile) condividono texture e materiale (meno memoria video).
+// ATTENZIONE: per questo la texture di una scritta NON va liberata con dispose() (puo' servire ad altre scritte uguali).
+// ---------------------------------------------------------------------------------------------
+const cacheScritte = new Map();
+const MAX_SCRITTE = 300;
+
+/**
+ * @param testo    il testo
+ * @param opz.colore        colore del testo (default bianco)
+ * @param opz.contorno      spessore del bordo scuro in pixel (0 = senza)
+ * @param opz.coloreContorno
+ * @param opz.px            dimensione del carattere in pixel del canvas
+ * @param opz.w, opz.h      dimensioni del canvas in pixel
+ * @param opz.yTesto        altezza della riga di base, in frazione dell'altezza del canvas
+ * @param opz.larghezza     larghezza dello sprite in metri (l'altezza segue le proporzioni del canvas), oppure opz.scala [x, y]
+ * @param opz.sopraTutto    true = sempre visibile anche dietro gli oggetti (depthTest spento, disegnata per ultima)
+ */
+export function scrittaSprite(testo, opz = {}) {
+  const { colore = '#ffffff', contorno = 10, coloreContorno = 'rgba(0,0,0,0.85)', px = 56, w = 512, h = 112, yTesto = 0.53,
+    larghezza = 0.2, scala = null, sopraTutto = false } = opz;
+  const chiave = [testo, colore, contorno, coloreContorno, px, w, h, yTesto, sopraTutto].join('|');
+  let mat = cacheScritte.get(chiave);
+  if (!mat) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.font = `bold ${px}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const lt = x.measureText(testo).width, max = w * 0.96;
+    if (lt > max) x.font = `bold ${Math.floor(px * max / lt)}px sans-serif`;   // testo lungo: carattere piu' piccolo
+    if (contorno) { x.lineWidth = contorno; x.strokeStyle = coloreContorno; x.strokeText(testo, w / 2, h * yTesto); }
+    x.fillStyle = colore; x.fillText(testo, w / 2, h * yTesto);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.SpriteMaterial({ map: t, depthTest: !sopraTutto, depthWrite: false });
+    cacheScritte.set(chiave, mat);
+    // Scritte che cambiano spesso (es. valori numerici): si tengono al massimo MAX_SCRITTE, le piu' vecchie si liberano
+    // (se una fosse ancora in scena, il renderer la ricarica da solo al fotogramma dopo).
+    if (cacheScritte.size > MAX_SCRITTE) { const [k, m] = cacheScritte.entries().next().value; cacheScritte.delete(k); m.map.dispose(); m.dispose(); }
+  }
+  const s = new THREE.Sprite(mat);
+  if (scala) s.scale.set(scala[0], scala[1], 1); else s.scale.set(larghezza, larghezza * h / w, 1);
+  if (sopraTutto) s.renderOrder = 10;
+  s.raycast = () => {};   // le scritte non si puntano (in VR il raycaster non ha camera: gli Sprite darebbero errore)
+  return s;
+}

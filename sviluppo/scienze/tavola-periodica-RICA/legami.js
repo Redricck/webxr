@@ -7,7 +7,7 @@
 // Geometrie leggere: per atomo 1 nucleo, 1 guscio trasparente, 1 anello e al massimo 8 elettroni.
 import * as THREE from 'three';
 import { colore } from './tavola.js';
-import { PannelloTesto } from 'comune/pannello.js';
+import { PannelloTesto, scrittaSprite } from 'comune/pannello.js';
 
 const R = 0.09;              // raggio dell'anello degli elettroni esterni (m)
 const D_COV = 0.15;          // distanza tra i nuclei in un legame covalente
@@ -102,18 +102,9 @@ export class ModuloLegami {
     this._pannelloIniziale();
   }
 
-  /** Scritta con il simbolo (e la carica) sopra l'atomo. */
+  /** Scritta con il simbolo (e la carica) sopra l'atomo (condivisa tra scritte uguali: comune/pannello.js). */
   _etichetta(testo, colorec) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-    const x = c.getContext('2d');
-    x.font = 'bold 72px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 12; x.strokeStyle = '#000'; x.strokeText(testo, 128, 66);
-    x.fillStyle = colorec; x.fillText(testo, 128, 66);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, depthWrite: false }));
-    s.scale.set(0.12, 0.06, 1);
-    s.raycast = () => {};   // le scritte non si puntano
-    return s;
+    return scrittaSprite(testo, { colore: colorec, px: 72, w: 256, h: 128, yTesto: 66 / 128, contorno: 12, coloreContorno: '#000', scala: [0.12, 0.06] });
   }
   _cambiaEtichetta(atomo, testo, col) {
     const nuova = this._etichetta(testo, col); nuova.position.copy(atomo.userData.etichetta.position);

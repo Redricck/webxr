@@ -1,7 +1,6 @@
 // Lezione "Tavola periodica" con la vista "Legami" (ex modulo 2 di scienze-vr), nel formato delle lezioni della piattaforma.
 // Interfaccia standard: avvia(ctx), aggiorna(t), chiudi(). tavola.js = tavola e atomo, legami.js = legami covalenti e ionici, dati in tavola.json.
 let tavola = null, legami = null;
-const stelleDa = (punti, max) => (punti >= max * 0.9 ? 3 : punti >= max * 0.6 ? 2 : punti >= max * 0.3 ? 1 : 0);
 const dentro = (o, radice) => { for (let x = o; x; x = x.parent) if (x === radice) return true; return false; };
 
 export default {
@@ -24,7 +23,7 @@ export default {
       if (tavola.sfida) { tavola.fermaSfida(); btnSfida.imposta('normale', 'Sfida'); }
       else { tavola.avviaSfida(5); btnSfida.imposta('selezionato', 'Esci'); btnFamiglie.imposta('normale', 'Famiglie'); }
     }, gruppo, inclina);
-    tavola.alFineSfida = (punti, max) => { ctx.registraStelle(stelleDa(punti, max)); btnSfida.imposta('normale', 'Sfida'); };
+    tavola.alFineSfida = (punti, max) => { ctx.registraPunti(punti, max); btnSfida.imposta('normale', 'Sfida'); };
     // Vista "Legami": pulsante nella barra + riga di casi sopra la barra
     const btnLegami = ctx.pulsante('Legami', 0.26, 0.12, new THREE.Vector3(-0.42, 0.85, -0.55), () => { if (legami.attivo) chiudiLegami(); else apriLegami('H2'); }, gruppo, inclina);
     const gruppoCasi = new THREE.Group(); gruppo.add(gruppoCasi); gruppoCasi.visible = false;

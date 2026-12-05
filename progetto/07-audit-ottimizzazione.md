@@ -6,7 +6,7 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
 | Tappa | Stato |
 |---|---|
 | 1. Prestazioni (disegni, poligoni, texture, luci) | **fatta**, test passati; manca la prova sul Pico 4 e l'ok di Riccardo |
-| 2. Codice comune (duplicati scienze-vr/lezioni, struttura uniforme, superfluo) | da fare |
+| 2. Codice comune (duplicati scienze-vr/lezioni, struttura uniforme, superfluo) | **fatta** (2026-12-05), test passati; in attesa dell'ok di Riccardo |
 | 3. Interazione (mani e controller coerenti, meno bottoni, piu' oggetti afferrabili, menu coerenti) | da fare |
 | 4. Peso e caricamento (GLB, campioni audio, three.js) | da fare |
 
@@ -21,6 +21,18 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
 - Orchestra: sala e pubblico con materiale Lambert (prima Standard su quasi tutto lo schermo); musicisti invariati.
 - `piattaforma.js`: `window.__piattaforma` espone `renderer`, `tempi` (ms di logica e di disegno) e `istanze`; `menu.js`: `userData.pulsante`.
 - Test: `strumenti/test-xr/prova-prestazioni.cjs` (nuovo); `prova-leva`, `prova-brani`, `prova-suono` accettano `CHROMIUM=...`.
+
+## Tappa 2: cosa e' cambiato
+- `scrittaSprite(testo, opz)` in `comune/pannello.js`: una sola funzione per le scritte brevi (prima 4 copie in acqua, DNA, molecole, legami);
+  scritte uguali condividono texture e materiale (massimo 300 in memoria). Non liberare la texture di una scritta.
+- Nuove voci di `ctx`: `ctx.pannello({...})` (pannello in alto a sinistra del banco), `ctx.colonna({...})` con `.aggiungi(testo, azione)` e
+  `.scegli(pulsante)` (pulsanti a destra del banco, scelta esclusiva), `ctx.registraPunti(punti, max)` (stelle da una sfida;
+  prima la formula era copiata in 3 lezioni). Usate da DNA, molecole e acqua: stesso aspetto e stesse posizioni di prima.
+- Acqua: `tavola.json` (31 KB, copia di quella della tavola periodica) sostituito da `elementi-acqua.json` (solo H, O, S).
+- `modello-lezione/` riscritto sulla struttura standard (banco + ctx.pannello + ctx.colonna + scrittaSprite); `GUIDA-AUTORI.md` con le voci nuove
+  e una sezione Prestazioni. Il modello e' stato provato aggiungendolo per un momento al catalogo (37 controlli, 0 errori).
+- Non toccati: `scienze-vr/` (resta finche' Riccardo non approva le lezioni migrate: e' il duplicato piu' grosso, circa 170 KB di codice),
+  `comune/stile.js` (decisione di Riccardo), riserve dell'orchestra (`orchestra.js`, `sintetizzatore.js`).
 
 ## Misure (disegni per occhio, emulatore; prima -> dopo)
 | Scena | prima | dopo |

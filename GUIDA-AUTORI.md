@@ -54,10 +54,15 @@ Cosa offre `ctx`:
 | `ctx.THREE`, `ctx.gruppo` | three.js e il gruppo dove mettere **tutti** gli oggetti (a fine lezione sparisce da solo) |
 | `ctx.leggiJson('testi.json')` | legge un file JSON della tua cartella |
 | `await ctx.importa('./altro.js')` | importa un altro file della tua cartella (non usare `import` diretto: così il visore non usa copie vecchie) |
-| `ctx.pulsante(testo, larghezza, altezza, posizione, azione, gruppo, inclinazione)` | crea un pulsante 3D premibile |
+| `await ctx.banco({ scala, pivot, sopra, zCentro })` | mette l'esperimento su un banco da laboratorio, a portata di mano da seduti (consigliato) |
+| `ctx.pannello({ larghezza, altezza, px })` | pannello di testo nel posto standard (in alto a sinistra del banco, girato verso gli occhi) |
+| `ctx.colonna({ larghezza })` → `.aggiungi(testo, azione)`, `.scegli(pulsante)` | pulsanti nel posto standard (colonna a destra del banco); `scegli` evidenzia una scelta esclusiva |
+| `ctx.pulsante(testo, larghezza, altezza, posizione, azione, gruppo, inclinazione)` | pulsante 3D in un punto a scelta (meglio `ctx.colonna`) |
+| `scrittaSprite(testo, { colore, larghezza })` da `comune/pannello.js` | scritta breve sempre girata verso chi guarda (le scritte uguali sono condivise: non liberarne la texture) |
 | `ctx.interazione = { afferrabili, alAfferra, alRilascio, schede, ... }` | cosa si può prendere, spostare e cosa succede (vedi modello) |
 | `ctx.audio.suono('click')` | suoni: `click`, `prendi`, `aggancio`, `successo`, `errore`... |
 | `ctx.registraStelle(0..3)` | salva nel browser le stelle migliori, mostrate nel menu |
+| `ctx.registraPunti(punti, max)` | come sopra, dai punti di una sfida (90% = 3 stelle, 60% = 2, 30% = 1) |
 | `ctx.guida('<b>Titolo.</b> testo')` | aiuto in alto sul computer |
 | `ctx.vista(punto, distanza)` | dove guarda la camera con il mouse |
 | `ctx.vibra(oggetto, intensità, ms)` | vibrazione del controller |
@@ -82,3 +87,8 @@ Lo script rifiuta in `lezioni/` qualunque lezione non revisionata.
 
 ## Pubblicare
 Vedi `PUBBLICAZIONE.md`. Dopo ogni modifica a `comune/` si aggiorna la versione con `python strumenti/aggiorna-piattaforma.py 2.N`, così il visore non usa file vecchi.
+
+## Prestazioni (visore mobile)
+- Oggetti uguali (atomi, sfere, cilindri): **stessa geometria e stesso materiale** per tutti (es. un materiale per colore, creato una volta). La piattaforma li disegna allora con un solo disegno (`comune/istanze.js`); con un `new Material` per ogni oggetto invece ognuno costa un disegno.
+- Evitare i materiali trasparenti quando non servono (costano di piu' e non si possono raggruppare).
+- Per misurare: `node strumenti/test-xr/prova-prestazioni.cjs` (disegni per occhio, triangoli, texture).
