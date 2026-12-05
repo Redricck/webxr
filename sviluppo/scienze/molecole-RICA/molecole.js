@@ -91,11 +91,17 @@ export class ModuloMolecole {
     this.atomi = []; this.legami = []; this.ultimo = null; this.avviso = null; this._successo = false;
   }
 
+  /** Un materiale per elemento, condiviso da tutti i suoi atomi: cosi' la piattaforma li disegna insieme (comune/istanze.js). */
+  _materialeAtomo(simbolo, colore) {
+    this._materiali ??= {};
+    return (this._materiali[simbolo] ??= new THREE.MeshStandardMaterial({ color: colore, roughness: 0.5 }));
+  }
+
   creaAtomo(simbolo, posizione) {
     const dati = this.elementi[simbolo];
     const raggio = dati.raggio_covalente_pm * SCALA_RAGGIO;
     const g = new THREE.Group();
-    const sfera = new THREE.Mesh(this.geoSfera, new THREE.MeshStandardMaterial({ color: dati.colore_cpk, roughness: 0.5 }));
+    const sfera = new THREE.Mesh(this.geoSfera, this._materialeAtomo(simbolo, dati.colore_cpk));
     sfera.scale.setScalar(raggio);
     g.add(sfera);
     // Etichetta con il simbolo, sempre rivolta verso chi guarda

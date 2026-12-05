@@ -30,6 +30,7 @@ export class Pulsante3D {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.texture, transparent: true }));
     this.mesh.userData.azione = azione;
+    this.mesh.userData.pulsante = this;   // per i test automatici (leggono la scritta)
     this.stato = 'normale';
     this.disegna();
   }

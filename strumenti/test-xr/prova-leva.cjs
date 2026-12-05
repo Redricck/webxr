@@ -15,7 +15,7 @@ let errori = 0;
 const ok = (nome, cond, det = '') => { if (!cond) errori++; console.log(`${cond ? 'OK    ' : 'ERRORE'}  ${nome}${det ? '  → ' + det : ''}`); };
 (async () => {
   await new Promise((r) => server.listen(0, r));
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
   const page = await browser.newPage();
   const problemi = []; page.on('pageerror', (e) => problemi.push(e.message));
   await page.goto(`http://localhost:${server.address().port}/sviluppo.html?l=scienze/acqua-ELRU`);

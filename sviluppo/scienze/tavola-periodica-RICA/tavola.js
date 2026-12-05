@@ -84,8 +84,9 @@ export class ModuloTavola {
   _evidenzia(cat) {
     for (const c of this.celle) {
       const ok = !cat || c.userData.elemento.categoria.replace(' (previsto)', '') === cat;
-      c.material.color.setHex(ok ? 0xffffff : 0x303846);
+      this.disegno.setColorAt(c.userData.indice, new THREE.Color(ok ? 0xffffff : 0x303846));
     }
+    this.disegno.instanceColor.needsUpdate = true;
   }
 
   // ---------- Sfida: 5 domande da risolvere toccando le caselle ----------
@@ -151,29 +152,69 @@ export class ModuloTavola {
   _x(colonna) { return POS.x + (colonna - 9.5) * PASSO; }
   _y(riga) { return 2.25 - (riga - 1) * PASSO; }
 
+  /**
+   * Le 118 caselle si disegnano con UN solo disegno per occhio (prima erano 118 disegni trasparenti, il punto piu' pesante
+   * della lezione sul Pico 4). Come:
+   *  - tutte le scritte stanno in un'unica immagine (atlante 2048x1024: 16 x 8 caselle da 128 px);
+   *  - una InstancedMesh disegna le 118 copie del quadrato, ognuna con il suo pezzo di atlante (`uvOffset`) e il suo colore
+   *    (`instanceColor`: bianco, o scuro quando la famiglia non e' evidenziata); angoli arrotondati con alphaTest, senza trasparenza;
+   *  - ogni casella resta anche una mesh vera (invisibile, per il raggio, il mouse, la selezione e la presa della tavola):
+   *    `_aggiornaDisegno()` copia la sua posizione/scala nella copia disegnata.
+   */
   _costruisciTavola() {
-    for (const e of this.dati) {
-      const cella = this._disegnaCella(e);
+    const COL = 16, RIG = 8, P = 128;
+    const atl = document.createElement('canvas'); atl.width = COL * P; atl.height = RIG * P;
+    const x = atl.getContext('2d');
+    const geoCella = new THREE.PlaneGeometry(LATO, LATO);
+    const matCella = new THREE.MeshBasicMaterial({ visible: false });   // solo per il raggio: non si disegna
+    const offset = new Float32Array(this.dati.length * 2);
+    this.dati.forEach((e, i) => {
+      const cx = (i % COL) * P, cy = Math.floor(i / COL) * P;
+      this._disegnaCella(x, e, cx, cy, P);
+      offset[i * 2] = (i % COL) / COL; offset[i * 2 + 1] = 1 - (Math.floor(i / COL) + 1) / RIG;
+      const cella = new THREE.Mesh(geoCella, matCella);
       // Lantanidi e attinidi (righe 9-10) sono staccati dal corpo principale da un piccolo spazio
       const riga = e.riga >= 9 ? e.riga - 0.6 : e.riga;
       cella.position.set(this._x(e.colonna), this._y(riga) - this.tabella.position.y, 0);   // coordinate relative al centro
       cella.userData.elemento = e;
+      cella.userData.indice = i;
       cella.userData.azione = () => this.seleziona(cella);   // letto da premi() in comune/menu.js
       this.tabella.add(cella);
       this.celle.push(cella);
-    }
+    });
+    const tex = new THREE.CanvasTexture(atl); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const geo = new THREE.PlaneGeometry(LATO, LATO);
+    geo.setAttribute('uvOffset', new THREE.InstancedBufferAttribute(offset, 2));
+    const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5 });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'attribute vec2 uvOffset;\n' + sh.vertexShader.replace('#include <uv_vertex>',
+        `#include <uv_vertex>\n  vMapUv = vMapUv * vec2(${(1 / COL).toFixed(6)}, ${(1 / RIG).toFixed(6)}) + uvOffset;`);
+    };
+    this.disegno = new THREE.InstancedMesh(geo, mat, this.celle.length);
+    this.disegno.raycast = () => {};          // si puntano le caselle vere (invisibili)
+    this.disegno.frustumCulled = false;
+    this.disegno.userData.nonIstanziare = true;
+    const bianco = new THREE.Color(0xffffff);
+    for (let i = 0; i < this.celle.length; i++) this.disegno.setColorAt(i, bianco);
+    this.tabella.add(this.disegno);
+    this._aggiornaDisegno();
   }
 
-  _disegnaCella(e) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const x = c.getContext('2d');
+  /** Copia posizione e scala delle caselle (es. quella scelta che "esce") nelle copie disegnate. */
+  _aggiornaDisegno() {
+    for (const c of this.celle) { c.updateMatrix(); this.disegno.setMatrixAt(c.userData.indice, c.matrix); }
+    this.disegno.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Disegna una casella nell'atlante, nel riquadro (ox, oy) di lato P pixel. */
+  _disegnaCella(x, e, ox, oy, P) {
+    x.save(); x.translate(ox, oy); x.scale(P / 128, P / 128);
     x.fillStyle = colore(e.categoria); x.beginPath(); x.roundRect(0, 0, 128, 128, 14); x.fill();
     x.fillStyle = '#111'; x.textAlign = 'left'; x.textBaseline = 'top';
     x.font = '26px sans-serif'; x.fillText(String(e.numero), 8, 6);
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = 'bold 62px sans-serif'; x.fillText(e.simbolo, 64, 74);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.Mesh(new THREE.PlaneGeometry(LATO, LATO), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+    x.restore();
   }
 
   // ---------- Selezione e informazioni ----------
@@ -183,6 +224,7 @@ export class ModuloTavola {
     if (this.selezionata) { this.selezionata.scale.setScalar(1); this.selezionata.position.z = 0; }
     this.selezionata = cella;
     cella.scale.setScalar(1.18); cella.position.z = 0.03;   // la casella scelta "esce" dalla tavola
+    this._aggiornaDisegno();
     if (this.sfida && this._rispondi(cella) === false) { this._costruisciAtomo(cella.userData.elemento); return; }
     if (this.famiglia >= 0) { this.famiglia = -1; this._evidenzia(null); }   // scegliendo un elemento si esce dalla vista famiglie
     const e = cella.userData.elemento;

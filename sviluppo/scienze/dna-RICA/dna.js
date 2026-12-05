@@ -127,24 +127,37 @@ export class ModuloDna {
     const g = new THREE.Group();
     // Le purine (A, G) hanno due anelli: le disegniamo piu' spesse delle pirimidine (C, T)
     const raggio = dati.tipo === 'purina' ? 0.016 : 0.010;
-    g.add(this._cilindro(da, a, raggio, new THREE.MeshStandardMaterial({ color: dati.colore, roughness: 0.4 })));
+    g.add(this._cilindro(da, a, raggio, this._materialeBase(dati.colore)));
     const sprite = this._etichetta(lettera);
     sprite.position.copy(da).lerp(a, 0.6).add(new THREE.Vector3(0, 0.035, 0));
     g.add(sprite);
     return g;
   }
 
+  /** Materiali e scritte condivisi per colore/lettera: la piattaforma disegna insieme le copie uguali (comune/istanze.js). */
+  _materialeBase(colore) {
+    this._matBasi ??= new Map();
+    if (!this._matBasi.has(colore)) this._matBasi.set(colore, new THREE.MeshStandardMaterial({ color: colore, roughness: 0.4 }));
+    return this._matBasi.get(colore);
+  }
+
   _etichetta(lettera) {
+    this._matLettere ??= {};
+    if (!this._matLettere[lettera]) this._matLettere[lettera] = new THREE.SpriteMaterial({ map: this._texLettera(lettera), depthTest: false });
+    const s = new THREE.Sprite(this._matLettere[lettera]);
+    s.scale.setScalar(0.05); s.renderOrder = 10;
+    s.raycast = () => {};   // le etichette non si puntano (in VR il raycaster non ha camera: gli Sprite darebbero errore)
+    return s;
+  }
+
+  _texLettera(lettera) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d');
     x.font = 'bold 100px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.lineWidth = 12; x.strokeStyle = '#000'; x.strokeText(lettera, 64, 70);
     x.fillStyle = '#fff'; x.fillText(lettera, 64, 70);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
-    s.scale.setScalar(0.05); s.renderOrder = 10;
-    s.raycast = () => {};   // le etichette non si puntano (in VR il raycaster non ha camera: gli Sprite darebbero errore)
-    return s;
+    return t;
   }
 
   /** Un pezzo del filamento complementare: sfera della dorsale (origine) + asta verso +x. */
@@ -155,7 +168,7 @@ export class ModuloDna {
     const sf = new THREE.Mesh(this.geoSfera, this.matDorsale); sf.scale.setScalar(0.02);
     g.add(sf);
     const raggio = dati.tipo === 'purina' ? 0.016 : 0.010;
-    const asta = new THREE.Mesh(this.geoCil, new THREE.MeshStandardMaterial({ color: dati.colore, roughness: 0.4 }));
+    const asta = new THREE.Mesh(this.geoCil, this._materialeBase(dati.colore));
     asta.scale.set(raggio, lungh, raggio);
     asta.rotation.z = -Math.PI / 2;           // asse lungo +x
     asta.position.x = lungh / 2;
@@ -217,7 +230,7 @@ export class ModuloDna {
     const n = this.basi[s.base].legami_idrogeno;
     s.legamiH = new THREE.Group();
     for (let k = 0; k < n; k++) {
-      const p = new THREE.Mesh(this.geoSfera, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const p = new THREE.Mesh(this.geoSfera, (this._matLegameH ??= new THREE.MeshBasicMaterial({ color: 0xffffff })));
       p.scale.setScalar(0.007); p.position.copy(s.m).add(new THREE.Vector3(0, (k - (n - 1) / 2) * 0.018, 0));
       s.legamiH.add(p);
     }

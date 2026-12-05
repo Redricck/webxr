@@ -401,6 +401,10 @@ export class ModuloAcqua {
   _freccia(colore, testa, larghezzaTesta) {
     const a = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.05, colore, testa, larghezzaTesta);
     a.visible = false; a.line.raycast = () => {}; a.cone.raycast = () => {};
+    // Punte con materiale condiviso per colore: la piattaforma le disegna insieme (comune/istanze.js)
+    this._matPunte ??= {};
+    const mp = (this._matPunte[colore] ??= new THREE.MeshBasicMaterial({ color: colore, toneMapped: false }));
+    a.cone.material.dispose(); a.cone.material = mp;
     this.scena.add(a);
     return a;
   }

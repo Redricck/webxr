@@ -21,7 +21,7 @@ const controllo = (nome, ok, dettaglio = '') => { if (!ok) errori++; console.log
 
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/prova`);
 

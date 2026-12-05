@@ -1,0 +1,59 @@
+# Audit e ottimizzazione dell'app (ramo `ottimizzazione-audit`)
+
+Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in quattro tappe con il suo ok tra una e l'altra.
+**Non e' su main**: si pubblica solo quando Riccardo lo dice.
+
+| Tappa | Stato |
+|---|---|
+| 1. Prestazioni (disegni, poligoni, texture, luci) | **fatta**, test passati; manca la prova sul Pico 4 e l'ok di Riccardo |
+| 2. Codice comune (duplicati scienze-vr/lezioni, struttura uniforme, superfluo) | da fare |
+| 3. Interazione (mani e controller coerenti, meno bottoni, piu' oggetti afferrabili, menu coerenti) | da fare |
+| 4. Peso e caricamento (GLB, campioni audio, three.js) | da fare |
+
+## Tappa 1: cosa e' cambiato (piattaforma v2.17)
+- `comune/istanze.js` (nuovo): **istanze automatiche**. Prima di ogni fotogramma la piattaforma cerca le mesh opache visibili che
+  condividono geometria e materiale (almeno 4 copie, es. gli atomi) e le disegna con una sola `InstancedMesh`; le originali
+  restano oggetti normali per raggio, prese e test (nascoste solo durante il disegno). Le lezioni non devono fare nulla,
+  basta che **riusino la stessa geometria e lo stesso materiale** per gli oggetti uguali. Esclusione: `userData.nonIstanziare = true`.
+- Tavola periodica: le 118 caselle (118 disegni trasparenti) diventano **un disegno**: atlante 2048x1024 con tutte le scritte,
+  `InstancedMesh` con `uvOffset` per casella e `instanceColor` per la vista famiglie; le caselle restano mesh invisibili per il raggio.
+- DNA, molecole, acqua: materiali e scritte condivisi per colore/lettera/elemento (prima uno nuovo per ogni pezzo).
+- Orchestra: sala e pubblico con materiale Lambert (prima Standard su quasi tutto lo schermo); musicisti invariati.
+- `piattaforma.js`: `window.__piattaforma` espone `renderer`, `tempi` (ms di logica e di disegno) e `istanze`; `menu.js`: `userData.pulsante`.
+- Test: `strumenti/test-xr/prova-prestazioni.cjs` (nuovo); `prova-leva`, `prova-brani`, `prova-suono` accettano `CHROMIUM=...`.
+
+## Misure (disegni per occhio, emulatore; prima -> dopo)
+| Scena | prima | dopo |
+|---|---|---|
+| menu | 42 | 42 |
+| molecole | 66 | 66 |
+| tavola periodica | 155 | **38** |
+| DNA | 141 | **88** |
+| acqua paradosso | 145 | **100** |
+| acqua coesione | 122 | **67** |
+| acqua adesione | 117 | **67** |
+| acqua tensione | 199 | **108** |
+| acqua moneta / capillarita' | 69 / 84 | 69 / 84 |
+| orchestra (dal podio) | 47 | 47 (sala piu' leggera da disegnare) |
+
+Test 2026-12-05 dopo le modifiche: `npm test` 33 controlli 0 errori; `prova-mani`, `prova-leva`, `prova-brani`, `prova-suono` ok.
+
+## Da provare sul Pico 4 (tappa 1)
+- Fluidita' in tavola periodica, DNA e acqua (Tensione e Paradosso): prima scattavano di piu'?
+- Tavola: scritte delle caselle nitide, vista "Famiglie" (caselle scure), casella scelta che esce.
+- Atomi delle molecole e dell'acqua: si afferrano e si muovono senza ritardo rispetto alla mano.
+- Orchestra: sala e pubblico con un aspetto ancora buono (materiale piu' semplice).
+
+## Idee annotate per le tappe successive
+- Ancora pesanti: orchestra 180.000 triangoli per occhio (sala 41.000, busti violino 24.000): LOD o semplificazione in Blender.
+- Scritte sprite (DNA 24, acqua 18): un disegno ciascuna; possibile atlante.
+- Pulsanti: canvas 1024 px ciascuno (circa 1-3 MB di memoria video l'uno).
+- Controller Pico 4: PNG 605 KB; profilo generico 1,4 MB.
+- `scienze-vr/` duplica `dna.js`, `legami.js`, `tavola.js`, `molecole.js`, `acqua.js` delle lezioni migrate.
+
+## Come riprendere
+```
+git clone https://github.com/Redricck/webxr && cd webxr && git checkout ottimizzazione-audit
+cd strumenti/test-xr && npm install && npm test && node prova-prestazioni.cjs
+```
+Poi leggere questo file e passare alla tappa successiva solo con l'ok di Riccardo.

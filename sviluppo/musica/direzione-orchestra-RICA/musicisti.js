@@ -152,10 +152,12 @@ export class Musicista3D {
 /** La sala: due oggetti (sala e lampade) piu' il pubblico istanziato. Restituisce { gruppo, posa(applauso, t) }. */
 export function costruisciSala(modelli) {
   const gruppo = new THREE.Group(); gruppo.name = 'sala';
-  gruppo.add(new THREE.Mesh(modelli.sala.get('sala'), modelli.materiale));
+  // Pareti, palchi e platea: materiale opaco semplice (Lambert). Occupano quasi tutto lo schermo: con il materiale "fisico"
+  // (Standard) il Pico 4 calcolerebbe riflessi per milioni di pixel che sulla stoffa e sul legno scuro non si vedono.
+  gruppo.add(new THREE.Mesh(modelli.sala.get('sala'), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   gruppo.add(new THREE.Mesh(modelli.sala.get('luci'), new THREE.MeshBasicMaterial({ vertexColors: true })));
   const posti = modelli.dati.pubblico, n = posti.length;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });   // pubblico lontano e in ombra: basta il materiale semplice
   const corpi = new THREE.InstancedMesh(modelli.sala.get('spettatore_corpo'), mat, n);
   const teste = new THREE.InstancedMesh(modelli.sala.get('spettatore_testa'), mat, n);
   const col = new THREE.Color(), PELLI = [0xf1c9a5, 0xd9a07a, 0xb97a55, 0x8a5a3c];

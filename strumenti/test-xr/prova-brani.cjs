@@ -20,7 +20,7 @@ const BPM = 170;
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await playwright.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const browser = await playwright.chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
   const problemi = [];
   page.on('console', (m) => { if (m.type() === 'error') problemi.push('console: ' + m.text()); });

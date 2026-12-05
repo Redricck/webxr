@@ -19,6 +19,7 @@ import { Pulsante3D, premi } from './menu.js';
 import { creaLaboratorio } from './laboratorio.js';
 import { BANCO, PAVIMENTO_SEDUTO, SEDIA, caricaBanco, caricaSedia } from './banco.js';
 import { unisciStatici } from './unisci.js';
+import { Istanziatore } from './istanze.js';
 import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 
 const AUTORE_PIATTAFORMA = 'Riccardo Callà';
@@ -515,12 +516,21 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 40, colore: c }))); }
   }
 
+  // Tempi medi per fotogramma (ms, media mobile): logica JS e invio del disegno. Servono a strumenti/test-xr/prova-prestazioni.cjs.
+  const tempi = { logica: 0, render: 0 };
+  // Oggetti uguali (atomi, sfere, cilindri delle molecole) disegnati con un solo disegno per occhio: vedi comune/istanze.js
+  const istanze = new Istanziatore(scena);
   renderer.setAnimationLoop((t, frame) => {
+    const t0 = performance.now();
     if (riposizionaImp > 0 && --riposizionaImp === 0 && gruppoImp.visible) posizionaPannelloImp();
     if (gruppoImp.visible) aggiornaStatoMani();
     controller.aggiorna(frame); visuali.aggiorna(frame); aggiornaMenuPolso();
     try { lezioneAttiva?.modulo?.aggiorna?.(t / 1000); } catch (e) { console.error(e); }
+    istanze.prepara();
+    const t1 = performance.now();
     renderer.render(scena, camera);
+    istanze.ripristina();
+    tempi.logica += (t1 - t0 - tempi.logica) * 0.05; tempi.render += (performance.now() - t1 - tempi.render) * 0.05;
   });
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -534,5 +544,5 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   if (daAprire) avviaLezione(daAprire);
 
   // Per i test automatici da console / script (non serve all'utente).
-  window.__piattaforma = { THREE, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
+  window.__piattaforma = { THREE, renderer, tempi, istanze, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
 }
