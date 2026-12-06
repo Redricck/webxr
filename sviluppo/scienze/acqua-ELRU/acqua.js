@@ -37,6 +37,8 @@ const D_TORNA = 0.16;         // se rilasciata entro questa distanza da un'altra
 const R_VICINE = 0.125;       // tensione superficiale: raggio entro cui una molecola "sente" le vicine
 const ANGOLO_H2S = 92;        // solo per il disegno di H2S (valore indicativo, non usato in nessun calcolo)
 const T_MIN = -70, T_MAX = 120, T_INIZIO = -70;   // manopola della temperatura (°C)
+const PROF_MENISCO = 0.3;     // profondita' del menisco concavo, in raggi del tubo (solo disegno)
+const Y_PIANO = 1.02;          // piano del banco nelle coordinate della lezione (pivot di ctx.banco in lezione.js)
 const AMBIENTE = 20;          // temperatura ambiente usata nelle scritte (°C)
 
 // Misure REALI (metri nel mondo) degli oggetti di uso comune, per proporzioni credibili tra loro (richiesta di Riccardo,
@@ -65,6 +67,8 @@ const FINE = {
   capillarita: 'immergi tubicino, carta e zolletta quante volte vuoi.',
 };
 
+const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _C = new THREE.Vector3(), _P = new THREE.Vector3(), _S = new THREE.Vector3(), _S2 = new THREE.Vector3();
+
 export class ModuloAcqua {
   /** @param scena, dati = dati/acqua.json, tavola = elementi-acqua.json (H, O, S con le elettronegativita') */
   constructor(scena, dati, tavola) {
@@ -81,6 +85,7 @@ export class ModuloAcqua {
     this.siti = [];               // punti polari della parete di vetro (adesione)
     this.evidenziate = [];        // tensione: molecole di cui si mostrano le forze
     this.gocce = [];              // gocce che cadono (moneta, sapone)
+    this.tubi = [];               // tubi e provette con l'acqua (vedi _tubo)
     this.premibiliVista = [];     // pulsanti creati dalla vista corrente
     this._tPrec = null;
     this.scalaMondo = 1;          // scala del gruppo della lezione nel mondo (la lezione la imposta dopo ctx.banco): serve per le misure reali
@@ -92,16 +97,22 @@ export class ModuloAcqua {
     this.geoCupola = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);                // mezza sfera, base in y=0
     this.mat = Object.fromEntries(Object.entries(COLORI).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 })]));
     this.matPresa = new THREE.MeshBasicMaterial({ visible: false });
-    this.matAcqua = new THREE.MeshStandardMaterial({ color: 0x3f8fe0, transparent: true, opacity: 0.55, roughness: 0.15 });
+    // Acqua (v2.21): azzurro chiaro e trasparente, senza scrivere la profondita' (si vede attraverso senza "fette" scure)
+    this.matAcqua = new THREE.MeshStandardMaterial({ color: 0x55b2ff, emissive: 0x0b3a66, transparent: true, opacity: 0.45, roughness: 0.08, depthWrite: false });
+    this.matPelo = new THREE.MeshStandardMaterial({ color: 0x9ad6ff, emissive: 0x123f66, transparent: true, opacity: 0.6, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
     this.matGoccia = new THREE.MeshStandardMaterial({ color: 0x4fa8ff, transparent: true, opacity: 0.8, roughness: 0.1 });
     this.matSapone = new THREE.MeshStandardMaterial({ color: 0x7dff9b, transparent: true, opacity: 0.85, roughness: 0.2 });
-    this.matMenisco = new THREE.MeshStandardMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+    this.matMenisco = this.matPelo;   // il menisco e' il pelo dell'acqua nel tubo
     this.matVetro = new THREE.MeshStandardMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.25, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
     this.matAlone = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.25, depthWrite: false });
     this.matMetallo = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 0.8, roughness: 0.3 });
     this.matLegno = new THREE.MeshStandardMaterial({ color: 0x8a6e52, roughness: 0.8 });
     // Menisco concavo di raggio 1 (si scala sul raggio del tubo): conca profonda mezzo raggio
-    this.geoMenisco = new THREE.LatheGeometry([0, 0.35, 0.65, 0.88, 1].map((x) => new THREE.Vector2(x, -0.5 + 0.5 * x * x)), 16);
+    // Menisco concavo: quasi piatto al centro, sale solo vicino al vetro (profondita' 0,3 raggi)
+    this.geoMenisco = new THREE.LatheGeometry([0, 0.2, 0.4, 0.55, 0.7, 0.8, 0.88, 0.94, 0.98, 1].map((x) => new THREE.Vector2(x, -PROF_MENISCO + PROF_MENISCO * x ** 4)), 24);
+    // Colonna d'acqua nei tubi: cilindro liscio con il fondo (24 lati), base in y = 0; la cima la taglia un piano orizzontale
+    this.geoColonna = new THREE.CylinderGeometry(1, 1, 1, 24, 1, false); this.geoColonna.translate(0, 0.5, 0);
+    this.geoDisco = new THREE.CircleGeometry(1, 28);
 
     // Legami a idrogeno: un'unica serie di segmenti tratteggiati aggiornata a ogni fotogramma
     const MAX = 400;
@@ -218,12 +229,12 @@ export class ModuloAcqua {
     // (le scritte non si liberano: sono condivise e le gestisce scrittaSprite in comune/pannello.js)
     this.radice.clear();
     for (const f of this.frecce) { f.etichetta = null; f.testo = ''; }
-    this.molecole = []; this.oggetti = []; this.siti = []; this.evidenziate = []; this.gocce = []; this.premibiliVista = [];
+    this.molecole = []; this.oggetti = []; this.siti = []; this.evidenziate = []; this.gocce = []; this.premibiliVista = []; this.tubi = []; this.chiazze = [];
     this._nascondiFrecce();
     this.graffetta = null; this.tuboMobile = null; this.insetto = null; this.vasca = null;
     this.par = null; this.mon = null; this.tubiFissi = []; this.assorbenti = []; this.sapone = false;
     this.legamiH = true; this.tubiVia = false; this.etTubi = null; this.onda = null; this.contagocce = null;
-    this.leva = null; this.provetta = null; this.flacone = null; this.brocca = null; this.spugna = null; this._saponeInCorso = false; this._tubiDopo = 0; this.passoIdx = 0; this.getto?.parent?.remove(this.getto); this.getto = null;
+    this.leva = null; this.provetta = null; this.tuboProvetta = null; this.flacone = null; this.brocca = null; this.spugna = null; this._saponeInCorso = false; this._tubiDopo = 0; this.passoIdx = 0; this.getto?.parent?.remove(this.getto); this.getto = null;
     this.lineeGeo.setDrawRange(0, 0);
     this.sfida = null; this._pallini();
   }
@@ -270,17 +281,17 @@ export class ModuloAcqua {
       adesione: [
         { k: 'adesione', fai: 'Afferra una molecola e avvicinala al vetro, vicino ai puntini rossi.', perche: 'Compare un legame azzurro: è l\'adesione, attrazione tra acqua e vetro.' },
         { k: 'coesione', fai: 'Ora portala tra le altre molecole d\'acqua.', perche: 'Qui i legami sono tra molecole uguali: è la coesione. Vicino al vetro vince l\'adesione, per questo il bordo sale.' },
-        { k: 'provetta', fai: 'Afferra la provetta a destra e guardala da vicino.', perche: 'Il menisco è concavo: l\'acqua si aggrappa alle pareti e sale lungo i bordi.' },
+        { k: 'provetta', fai: 'Afferra la provetta a destra e guarda da vicino il pelo dell\'acqua. Poi inclinala piano: se esageri, l\'acqua esce.', perche: 'Il menisco è concavo: l\'acqua si aggrappa alle pareti e sale lungo i bordi. Inclinando la provetta il pelo dell\'acqua resta orizzontale.' },
       ],
       tensione: [
         { k: 'interna', fai: 'Afferra una molecola dall\'interno del blocco d\'acqua e guarda le frecce.', perche: 'Dentro il liquido le forze delle vicine si bilanciano: risultante ≈ 0.' },
         { k: 'superficie', fai: 'Portala in superficie, sotto la scritta ARIA.', perche: 'In superficie nessuna molecola tira da sopra: la risultante (freccia gialla) punta verso l\'interno.' },
         { k: 'galleggia', fai: 'Afferra la graffetta e appoggiala piano sull\'acqua della vaschetta.', perche: 'Galleggia! L\'acciaio è più denso dell\'acqua, ma la «pelle» della superficie la sostiene.' },
-        { k: 'sapone', fai: 'Afferra il flacone di sapone e tienilo sopra la vaschetta.', perche: 'Il sapone è un tensioattivo: abbassa la tensione superficiale e la «pelle» non regge più graffetta e insetto.' },
+        { k: 'sapone', fai: 'Afferra il flacone di sapone, punta l\'insetto e premi il tasto della presa (dito medio) per spruzzare. Sul computer: tienilo sopra l\'insetto e premi la barra spaziatrice.', perche: 'Il sapone è un tensioattivo: abbassa la tensione superficiale e la «pelle» non regge più graffetta e insetto.' },
       ],
       moneta: [
-        { k: 'prendi', fai: 'Afferra il contagocce.', perche: 'Le gocce cadono da sole quando tieni la punta sopra la moneta.' },
-        { k: 'goccia', fai: 'Tieni la punta sopra la moneta e lascia cadere qualche goccia.', perche: 'Guarda di lato: la cupola d\'acqua supera il bordo della moneta ma non trabocca.' },
+        { k: 'prendi', fai: 'Afferra il contagocce con il grilletto.', perche: 'Ogni volta che premi il tasto della presa (dito medio) cade una goccia. Sul computer: barra spaziatrice.' },
+        { k: 'goccia', fai: 'Tieni la punta sopra la moneta e premi il tasto della presa: una goccia alla volta.', perche: 'Guarda di lato: la cupola d\'acqua supera il bordo della moneta ma non trabocca.' },
         { k: 'trabocca', fai: 'Continua finché l\'acqua trabocca: conta le gocce!', perche: 'La «pelle» ha retto fino a un certo punto, poi si è rotta. La coesione tiene unite le gocce.' },
         { k: 'asciuga', fai: 'Afferra la spugna e passala sopra la moneta per asciugarla, poi riprova.', perche: 'Moneta asciutta: puoi rifare la prova e confrontare il numero di gocce.' },
       ],
@@ -414,34 +425,99 @@ export class ModuloAcqua {
     this.radice.add(vetro);
     const acqua = new THREE.Mesh(new THREE.BoxGeometry(lx - 0.006, prof, lz - 0.006), this.matAcqua);
     acqua.position.set(centro.x, centro.y - prof / 2, centro.z); this.radice.add(acqua);
+    // Pelo dell'acqua: un velo piu' chiaro e lucido in superficie, cosi' si capisce dov'e' l'acqua (v2.21)
+    const pelo = new THREE.Mesh(new THREE.PlaneGeometry(lx - 0.006, lz - 0.006), this.matPelo.clone());
+    pelo.rotation.x = -Math.PI / 2; pelo.position.copy(centro); this.radice.add(pelo);
     const supporto = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.04, 0.02, lz + 0.04), new THREE.MeshStandardMaterial({ color: 0x5d6b80, roughness: 0.8 }));
     supporto.position.set(centro.x, centro.y - prof - 0.01, centro.z); this.radice.add(supporto);
-    return { centro: centro.clone(), lx, lz, prof, acqua };
+    return { centro: centro.clone(), lx, lz, prof, acqua, pelo };
   }
 
-  /** Tubo di vetro (origine alla base) con colonna d'acqua e menisco concavo. Restituisce { g, colonna, menisco, r, lung }. */
-  _tubo(r, lung) {
+  /**
+   * Tubo di vetro (origine alla base) con l'acqua dentro. Restituisce { g, colonna, menisco, pelo, r, lung, livello }.
+   * L'acqua (v2.21) resta ORIZZONTALE anche se il tubo si inclina: la colonna e' tagliata da un piano orizzontale (piano di taglio
+   * del materiale) e il pelo diventa un'ellisse; da dritto si vede il menisco concavo. Con `versa` l'acqua esce se si inclina troppo.
+   * `fondo`: fondo arrotondato di vetro (provetta).
+   */
+  _tubo(r, lung, { versa = false, fondo = false } = {}) {
     const g = new THREE.Group();
     // Vetro: modello di Blender (tubo.glb, raggio 1 e altezza 1, base nell'origine) scalato; se manca, cilindro semplice
     const mt = this._modello('tubo');
-    if (mt) { mt.scale.set(r, lung, r); g.add(mt); }
+    // Il vetro si disegna DOPO l'acqua e non nasconde cio' che ha dietro (altrimenti l'acqua dentro il tubo sparisce)
+    if (mt) { mt.scale.set(r, lung, r); g.add(mt); mt.traverse((o) => { if (o.isMesh) { o.material.depthWrite = false; o.material.transparent = true; o.material.opacity = Math.min(o.material.opacity, 0.16); o.renderOrder = 3; } }); }   // vetro sottile: si vede bene l'acqua
     else {
-      const vetro = new THREE.Mesh(this.geoCil, this.matVetro); vetro.scale.set(r, lung, r); vetro.position.y = lung / 2; g.add(vetro);
+      const vetro = new THREE.Mesh(this.geoCil, this.matVetro); vetro.scale.set(r, lung, r); vetro.position.y = lung / 2; vetro.renderOrder = 3; g.add(vetro);
       const bordo = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0015, 6, 20), this.matVetro); bordo.rotation.x = Math.PI / 2; bordo.position.y = lung; g.add(bordo);
     }
-    const colonna = new THREE.Mesh(this.geoCilPieno, this.matAcqua); colonna.scale.set(r * 0.92, 0.001, r * 0.92); g.add(colonna);
-    const menisco = new THREE.Mesh(this.geoMenisco, this.matMenisco); menisco.scale.set(r * 0.92, r * 0.92, r * 0.92); g.add(menisco);
-    const t = { g, colonna, menisco, r, lung, livello: 0 };
+    if (fondo) { const f = new THREE.Mesh(this.geoCupola, this.matVetro); f.scale.set(r, r, r); f.rotation.x = Math.PI; g.add(f); }
+    const ri = r * 0.92;
+    // acqua nel tubo un po' piu' piena di colore che nella vaschetta: e' sottile e va vista bene da lontano
+    const mat = new THREE.MeshLambertMaterial({ color: 0x2f8cff, emissive: 0x0f4a90, transparent: true, opacity: 0.8, depthWrite: false,
+      clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)] });
+    const colonna = new THREE.Mesh(this.geoColonna, mat); colonna.scale.set(ri, lung * 0.99, ri); g.add(colonna);
+    colonna.renderOrder = 2;
+    if (fondo) { const fa = new THREE.Mesh(this.geoCupola, mat); fa.scale.set(ri, ri, ri); fa.rotation.x = Math.PI; g.add(fa); colonna.userData.fondo = fa; }
+    const menisco = new THREE.Mesh(this.geoMenisco, this.matMenisco); menisco.scale.set(ri, ri, ri); menisco.renderOrder = 2; g.add(menisco);
+    // Pelo dell'acqua quando il tubo e' inclinato: un'ellisse orizzontale (sta nella radice, non nel tubo)
+    const pelo = new THREE.Group(), disco = new THREE.Mesh(this.geoDisco, this.matPelo);
+    disco.rotation.x = -Math.PI / 2; pelo.add(disco); pelo.visible = false; this.radice.add(pelo);
+    const t = { g, colonna, menisco, pelo, disco, r, ri, lung, livello: 0, versa, piano: mat.clippingPlanes[0] };
+    this.tubi.push(t);
     this._livelloTubo(t, 0);
     return t;
   }
-  /** Altezza dell'acqua nel tubo (dalla base del tubo): colonna + menisco con i bordi a quell'altezza. */
-  _livelloTubo(t, h) {
-    t.livello = h;
-    const vis = h > 0.002;
-    t.colonna.visible = t.menisco.visible = vis;
-    t.colonna.scale.y = Math.max(0.001, h - t.r * 0.46);   // la conca del menisco scende di mezzo raggio
-    t.menisco.position.y = h;
+  /** Altezza dell'acqua nel tubo (lungo l'asse, dalla base): il disegno si aggiorna in _acquaNeiTubi. */
+  _livelloTubo(t, h) { t.livello = h; this._acquaTubo(t); }
+
+  /** Disegna l'acqua di un tubo com'e' adesso (posizione e inclinazione del tubo nel mondo). */
+  _acquaTubo(t, dt = 0) {
+    const g = t.g, vis = t.livello > 0.002;
+    t.colonna.visible = vis; if (t.colonna.userData.fondo) t.colonna.userData.fondo.visible = vis;
+    if (!vis) { t.menisco.visible = t.pelo.visible = false; return; }
+    g.updateWorldMatrix(true, false);
+    const asse = _A.set(0, 1, 0).transformDirection(g.matrixWorld), cos = asse.y;
+    const scala = g.getWorldScale(_S).x;                       // unita' del tubo -> metri del mondo
+    const dritto = cos > 0.985;
+    // Pelo dell'acqua: da dritto il bordo del menisco sta a `livello`; la colonna si taglia sul fondo del menisco
+    const hTaglio = dritto ? t.livello - PROF_MENISCO * t.ri : t.livello;
+    const cima = _P.set(0, hTaglio, 0).applyMatrix4(g.matrixWorld);
+    t.piano.constant = cima.y;                                 // si tiene l'acqua sotto questo piano orizzontale (mondo)
+    t.menisco.visible = dritto; t.menisco.position.y = t.livello;
+    t.pelo.visible = !dritto && cos > 0.08;
+    if (t.pelo.visible) {
+      const sr = this.radice.getWorldScale(_S2).x;
+      this.radice.worldToLocal(t.pelo.position.copy(_P.set(0, t.livello, 0).applyMatrix4(g.matrixWorld)));
+      t.pelo.rotation.set(0, Math.atan2(asse.x, asse.z), 0);
+      const rr = t.ri * scala / sr;
+      t.disco.scale.set(rr, rr / Math.max(cos, 0.08), 1);     // ellisse: il tubo inclinato taglia il piano piu' in lungo
+    }
+    // Versare: se il pelo arriva al bordo della bocca (lato piu' basso), l'acqua esce a gocce fino a vuotarsi
+    if (t.versa && dt > 0) {
+      const bocca = _B.set(0, t.lung, 0).applyMatrix4(g.matrixWorld);
+      const latoBasso = bocca.y - t.r * scala * Math.sqrt(Math.max(0, 1 - cos * cos));
+      const pelo = _P.set(0, t.livello, 0).applyMatrix4(g.matrixWorld).y;
+      if (pelo > latoBasso || cos < 0) {
+        t.livello = Math.max(0, t.livello - dt * t.lung * (0.4 + 1.2 * (1 - cos)));
+        t.tGoccia = (t.tGoccia || 0) - dt;
+        if (t.tGoccia <= 0) {
+          t.tGoccia = 0.07;
+          // le gocce partono dal punto piu' basso del bordo
+          const fuori = _C.set(asse.x, 0, asse.z); if (fuori.lengthSq() > 1e-6) fuori.normalize();
+          const p = this.scena.worldToLocal(bocca.clone().addScaledVector(fuori, t.r * scala).setY(latoBasso));
+          this._lanciaGoccia(p, this.matGoccia, Y_PIANO + 0.003, () => this._chiazza(p));
+        }
+        if (!t.versando) { t.versando = true; this.suoni?.suono('splash'); }
+        if (t.livello <= 0.002 && !t.vuoto) { t.vuoto = true; this._messaggio('Provetta vuota! Lasciala: torna al suo posto, di nuovo piena.', VERDE); }
+      } else t.versando = false;
+    }
+  }
+
+  /** Piccola chiazza d'acqua sul banco dove cade una goccia (sparisce piano). */
+  _chiazza(p) {
+    const c = new THREE.Mesh(this.geoDisco, this.matPelo); c.rotation.x = -Math.PI / 2;
+    c.position.set(p.x, Y_PIANO + 0.002, p.z); c.scale.setScalar(this._m(0.006)); c.userData.t0 = performance.now();
+    this.radice.add(c); (this.chiazze ??= []).push(c);
+    if (this.chiazze.length > 30) this.radice.remove(this.chiazze.shift());
   }
 
   /**
@@ -453,7 +529,7 @@ export class ModuloAcqua {
     const L = 0.2;
     const da = new THREE.Vector3(pos.x - L / 2, pos.y, pos.z), a = new THREE.Vector3(pos.x + L / 2, pos.y, pos.z);
     this.radice.add(creaBinario(da, a, { larghezza: 0.03, spessore: 0.014, tacche: [{ t: 0, colore: 0xff9c7a }, { t: 1, colore: 0x6fe38a }] }));
-    for (const [dx, t, col] of [[-L / 2, 'NO', '#ff9c7a'], [L / 2, 'SÌ', '#6fe38a']]) this._scritta(t, new THREE.Vector3(pos.x + dx, pos.y - 0.035, pos.z + 0.03), col, 0.1);
+    for (const [dx, t, col] of [[-L / 2, 'NO', '#ff9c7a'], [L / 2, 'SÌ', '#6fe38a']]) this._scritta(t, new THREE.Vector3(pos.x + dx, pos.y + 0.03, pos.z + 0.045), col, 0.1);
     this._scritta('Legami H', new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), '#ffffff', 0.17);
     const m = this._modello('manopola');
     m?.traverse((o) => { if (o.isMesh && o.material?.name === 'manopola_rossa') { o.material = o.material.clone(); o.material.color.set(0x37d39a); } });
@@ -483,7 +559,7 @@ export class ModuloAcqua {
   // ---------- Viste ----------
 
   _creaParadosso() {
-    const Y0 = 1.0, ALT = 0.46;   // scala delle temperature
+    const Y0 = 1.03, ALT = 0.46;   // scala delle temperature (parte dal piano del banco)
     const yT = (T) => Y0 + (T - T_MIN) / (T_MAX - T_MIN) * ALT;
     this.par = { T: T_INIZIO, yT, lati: {}, gasPrima: { H2S: false, H2O: false } };
     [['H2S', -1], ['H2O', 1]].forEach(([tipo, lato]) => {
@@ -516,12 +592,13 @@ export class ModuloAcqua {
       cursore.position.set(xs, yT(T_INIZIO), zs); this.radice.add(cursore);
       this.par.lati[tipo] = { gas, ebT, cursore, etStato, xs, zs, lato };
     });
-    // Leva della temperatura: una levetta rossa che scorre in un binario (non si stacca mai), da −70 a +120 °C
-    const xc = 0, yc = 1.1, zc = -0.66, L = 0.3;
+    // Leva della temperatura: una levetta rossa che scorre in un binario (non si stacca mai), da −70 a +120 °C.
+    // v2.21: binario APPOGGIATO sul banco (il piano del banco, nelle coordinate della lezione, e' a y = 1,02)
+    const xc = 0, yc = Y_PIANO + 0.008, zc = -0.68, L = 0.3;
     const da = new THREE.Vector3(xc - L / 2, yc, zc), a = new THREE.Vector3(xc + L / 2, yc, zc);
     this.radice.add(creaBinario(da, a, { larghezza: 0.034, spessore: 0.014 }));
     const sfumatura = new THREE.Mesh(new THREE.BoxGeometry(L, 0.004, 0.006), new THREE.MeshBasicMaterial({ color: 0xff7b4b }));   // striscia calda sul bordo davanti
-    sfumatura.position.set(xc, yc + 0.006, zc + 0.014); this.radice.add(sfumatura);
+    sfumatura.position.set(xc, yc + 0.004, zc + 0.0195); this.radice.add(sfumatura);   // davanti al binario, non sulla sua faccia (sfarfallava)
     const maniglia = creaLevetta({ altezza: 0.065, raggio: 0.024, modello: this._modello('manopola') });
     const cursore = new Cursore({ genitore: this.radice, da, a, valore: (T_INIZIO - T_MIN) / (T_MAX - T_MIN), maniglia, raggioPresa: 0.05,
       alCambio: (v) => {
@@ -532,9 +609,9 @@ export class ModuloAcqua {
     this.oggetti.push(cursore.presa);
     Object.assign(this.par, { cursore, binario: { xc, yc, zc, L } });
     this.par.etT = this._scritta(gradi(T_INIZIO), new THREE.Vector3(xc, yc + 0.12, zc), GIALLO, 0.16);
-    this._scritta(`${gradi(T_MIN)}`, new THREE.Vector3(xc - L / 2, yc - 0.035, zc), '#9fd8ff', 0.1);
-    this._scritta(`${gradi(T_MAX)}`, new THREE.Vector3(xc + L / 2, yc - 0.035, zc), '#ff9c7a', 0.1);
-    this._creaLeva(new THREE.Vector3(0, 1.28, -0.7));
+    this._scritta(`${gradi(T_MIN)}`, new THREE.Vector3(xc - L / 2 - 0.05, yc + 0.02, zc + 0.03), '#9fd8ff', 0.1);
+    this._scritta(`${gradi(T_MAX)}`, new THREE.Vector3(xc + L / 2 + 0.05, yc + 0.02, zc + 0.03), '#ff9c7a', 0.1);
+    this._creaLeva(new THREE.Vector3(0, Y_PIANO + 0.008, -0.54));
     this._aggiornaTemperatura(true);
   }
 
@@ -580,7 +657,7 @@ export class ModuloAcqua {
     }
     this._scritta('goccia d\'acqua (molecole ingrandite)', new THREE.Vector3(0, 1.45, -0.8), '#cfe2ff', 0.36);
     this._scritta('- - -  legame a idrogeno', new THREE.Vector3(0.36, 1.08, -0.8), '#8fd3ff', 0.26);
-    this._creaLeva(new THREE.Vector3(-0.36, 1.1, -0.7));
+    this._creaLeva(new THREE.Vector3(-0.36, Y_PIANO + 0.008, -0.6));   // appoggiata sul banco
   }
 
   _creaAdesione() {
@@ -612,10 +689,12 @@ export class ModuloAcqua {
     this._scritta('- - -  coesione (acqua-acqua)', new THREE.Vector3(0.28, 0.99, z), '#8fd3ff', 0.25);
     // A destra: provetta "vera" con il menisco concavo
     const [dP, lP] = REALE.provetta.map((x) => this._m(x));   // provetta vera (25 x 160 mm)
-    const t = this._tubo(dP / 2, lP); t.g.position.set(0.48, 1.02, -0.72); this._livelloTubo(t, lP * 0.55);
+    const t = this._tubo(dP / 2, lP, { versa: true, fondo: true }); t.g.position.set(0.48, 1.02 + dP / 2, -0.72); this._livelloTubo(t, lP * 0.55);
+    t.pieno = lP * 0.55; this.tuboProvetta = t;
+    this._supporto(0.48, 1.02 + 0.006, -0.72, dP * 1.6, 0.012, dP * 1.6);   // piedino su cui sta in piedi
     const presaP = new THREE.Mesh(new THREE.CylinderGeometry(this._m(0.035), this._m(0.035), lP, 8), this.matPresa); presaP.position.y = lP / 2; t.g.add(presaP);
     t.g.userData.inizio = t.g.position.clone(); this.scena.add(t.g); this.oggetti.push(t.g); this.provetta = t.g;
-    this._scritta('provetta: prendimi', new THREE.Vector3(0.48, 1.02 + lP + 0.04, -0.72), '#7dffc0', 0.26);
+    this._scritta('provetta: prendimi e inclinala', new THREE.Vector3(0.48, 1.02 + lP + 0.06, -0.72), '#7dffc0', 0.3);
   }
 
   _creaTensione() {
@@ -672,32 +751,104 @@ export class ModuloAcqua {
     return g;
   }
 
-  /** Una goccia di sapone cade dal flacone nella vaschetta: la superficie perde la sua «pelle». */
-  _gocciaSapone() {
-    if (this.sapone || this._saponeInCorso) return;
-    this._saponeInCorso = true;
+  /**
+   * Spruzzo di sapone (tasto della presa col flacone in mano, v2.21): tre goccioline partono dall'erogatore. In VR vanno dove
+   * punta il controller (si mira all'insetto); sul computer cadono dritte dall'erogatore.
+   */
+  _spruzzaSapone() {
+    const f = this.flacone; if (!f || this._saponeInCorso) return;
+    f.updateWorldMatrix(true, false);
+    const ugello = this.scena.worldToLocal(f.localToWorld(new THREE.Vector3(0, f.userData.alto, 0)));
+    const inMano = f.parent && f.parent !== this.scena && f.parent !== this.radice;
+    const dir = inMano ? new THREE.Vector3(0, 0, -1).transformDirection(f.parent.matrixWorld) : new THREE.Vector3(0, -1, 0);
+    const vel = dir.multiplyScalar(inMano ? 1.1 : 0.2);
+    this.suoni?.suono('tick'); this.vibra?.(f, 0.3, 40);
+    this._saponeInCorso = true; this._colpiSapone = 0;
+    for (let i = 0; i < 3; i++) {
+      const p = ugello.clone().addScaledVector(vel, -i * 0.03);
+      this._lanciaGoccia(p, this.matSapone, (q) => (this._dentroVasca(q, 0) ? this.vasca.centro.y : Y_PIANO + 0.003), (q) => this._arrivaSapone(q, i === 2), vel.clone(), 0.6);
+    }
+  }
+
+  /** Dove arriva una goccia di sapone: nell'acqua la «pelle» si rompe a partire da li', sul banco resta una chiazza. */
+  _arrivaSapone(q, ultima) {
     const v = this.vasca;
-    this._lanciaGoccia(new THREE.Vector3(v.centro.x - 0.06, v.centro.y + 0.2, v.centro.z), this.matSapone, v.centro.y, () => {
-      this._saponeInCorso = false; this.sapone = true;
-      this.suoni?.suono('splash');
-      // Onda che si allarga sulla superficie
-      const onda = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: 0x9dffb0, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-      onda.rotation.x = -Math.PI / 2; onda.position.set(v.centro.x - 0.06, v.centro.y + 0.002, v.centro.z); onda.scale.setScalar(0.01);
-      this.radice.add(onda); this.onda = { mesh: onda, t0: performance.now() };
-      v.acqua.material = v.acqua.material.clone(); v.acqua.material.color.setHex(0x5fb0c8);   // acqua saponata
-      const g = this.graffetta;
-      if (g && g.userData.stato === 'galleggia' && g.parent === this.scena) this._affondaGraffetta(g);
-      if (this.insetto) this.insetto.userData.affonda = performance.now();
-      this._messaggio('Anche il surfactante degli alveoli polmonari è un tensioattivo. Versa acqua pulita con la brocca per ricominciare.', VERDE);
-      this._evento('sapone');
-    });
+    if (v && this._dentroVasca(q, 0)) {
+      this._colpiSapone++;
+      if (!this.sapone) this._sapone(q);
+    } else this._chiazza(q);
+    if (ultima) {
+      this._saponeInCorso = false;
+      if (!this._colpiSapone && !this.sapone) this._messaggio('Mancato! Avvicinati alla vaschetta, punta l\'insetto e riprova.', ROSSO);
+    }
+  }
+
+  /** Il sapone tocca l'acqua nel punto q: un'onda si allarga e la superficie perde la sua «pelle». */
+  _sapone(q) {
+    const v = this.vasca;
+    this.sapone = true;
+    this.suoni?.suono('splash');
+    // Onda che si allarga sulla superficie, dal punto colpito
+    const onda = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: 0x9dffb0, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    onda.rotation.x = -Math.PI / 2; onda.position.set(q.x, v.centro.y + 0.002, q.z); onda.scale.setScalar(0.01);
+    this.radice.add(onda); this.onda = { mesh: onda, t0: performance.now() };
+    v.acqua.material = v.acqua.material.clone(); v.acqua.material.color.setHex(0x5fb0c8);   // acqua saponata
+    v.pelo.material.color.setHex(0xb6f0d8);
+    const g = this.graffetta;
+    if (g && g.userData.stato === 'galleggia' && g.parent === this.scena) this._affondaGraffetta(g);
+    // L'insetto affonda quando l'onda lo raggiunge (subito se colpito in pieno)
+    if (this.insetto) {
+      const d = Math.hypot(this.insetto.position.x - q.x, this.insetto.position.z - q.z);
+      this.insetto.userData.affonda = performance.now() + Math.max(0, d - 0.03) / 0.12 * 1000;
+      this._messaggio(d < 0.04 ? 'Colpito in pieno! Senza la «pelle» della superficie l\'insetto affonda. Anche il surfactante degli alveoli polmonari è un tensioattivo. Versa acqua pulita con la brocca per ricominciare.'
+        : 'Il sapone si allarga sulla superficie: quando arriva all\'insetto, l\'insetto affonda. Versa acqua pulita con la brocca per ricominciare.', VERDE);
+    }
+    this._evento('sapone');
+  }
+
+  /**
+   * Brocca (v2.21): l'acqua esce solo se la brocca e' inclinata con il beccuccio in giu', come una brocca vera.
+   * Il getto e' una fila di goccioline che scorre lungo una parabola (una sola InstancedMesh) fino all'acqua o al banco.
+   * Versata nella vaschetta per quasi un secondo, la pulisce dal sapone.
+   */
+  _versaBrocca(br, v, t, dt) {
+    const N = 22;
+    br.updateWorldMatrix(true, false);
+    const verso = _A.set(-1, 0, 0).transformDirection(br.matrixWorld);   // dove guarda il beccuccio (lato x minimo del modello)
+    const su = _B.set(0, 1, 0).transformDirection(br.matrixWorld);
+    const versa = br.userData.tenuto && verso.y < -0.2 && su.y < 0.85;
+    if (!this.getto) {
+      this.getto = new THREE.InstancedMesh(this.geoSfera, this.matGoccia, N); this.getto.frustumCulled = false;
+      this.getto.raycast = () => {}; this.getto.visible = false; this.scena.add(this.getto);
+    }
+    if (!versa) { this.getto.visible = false; br.userData.verso = 0; return; }
+    const p0 = this.scena.worldToLocal(br.localToWorld(_C.copy(br.userData.bocca)));
+    const v0 = new THREE.Vector3(verso.x, 0, verso.z).multiplyScalar(0.35 * (1 - su.y));   // piu' si inclina, piu' l'acqua esce in fretta
+    const G = 6, r = this._m(0.0035);
+    // Fine del getto: il pelo della vaschetta se ci cade dentro, altrimenti il banco
+    const yFine = (q) => (this._dentroVasca(q, 0) ? v.centro.y : Y_PIANO + 0.002);
+    let T = Math.sqrt(2 * Math.max(0.01, p0.y - Y_PIANO) / G);
+    const fine = p0.clone().addScaledVector(v0, T);
+    const yf = yFine(fine); T = Math.sqrt(2 * Math.max(0.005, p0.y - yf) / G); fine.copy(p0).addScaledVector(v0, T).setY(yf);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+    for (let i = 0; i < N; i++) {
+      const tau = (((i / N) + t * 2.2) % 1) * T;
+      pos.copy(p0).addScaledVector(v0, tau); pos.y -= 0.5 * G * tau * tau;
+      sc.set(r, r * (1.6 + 2.5 * tau / T), r);   // le gocce si allungano mentre accelerano
+      this.getto.setMatrixAt(i, m.compose(pos, q, sc));
+    }
+    this.getto.instanceMatrix.needsUpdate = true; this.getto.visible = true;
+    if (this._dentroVasca(fine, 0)) {
+      br.userData.verso = (br.userData.verso || 0) + dt;
+      if (br.userData.verso > 0.8) { br.userData.verso = 0; this._pulisciVasca(); }
+    } else if ((br.userData.tChiazza = (br.userData.tChiazza || 0) - dt) <= 0) { br.userData.tChiazza = 0.25; this._chiazza(fine); }
   }
 
   /** Acqua pulita (brocca versata sulla vaschetta): la superficie torna a sostenere graffetta e insetto. */
   _pulisciVasca() {
     const v = this.vasca; if (!v || !this.sapone) return;
     this.sapone = false;
-    v.acqua.material.color.copy(this.matAcqua.color);
+    v.acqua.material.color.copy(this.matAcqua.color); v.pelo.material.color.copy(this.matPelo.color);
     if (this.insetto) { this.insetto.userData.affonda = null; this.insetto.rotation.z = 0; }
     const g = this.graffetta;
     if (g && g.userData.stato !== 'tenuta') { g.userData.stato = 'torna'; g.userData.caduta = { da: g.position.clone(), t0: performance.now() }; g.userData.arrivo = g.userData.inizio.clone(); }
@@ -783,6 +934,19 @@ export class ModuloAcqua {
     this._scritta('spugna: prendimi', new THREE.Vector3(-0.24, 1.14, c.z - 0.02), '#7dffc0', 0.24);
   }
 
+  /**
+   * "Usa" l'oggetto tenuto (tasto della presa col dito medio; sul computer barra spaziatrice o tasto destro), v2.21:
+   * contagocce = una goccia per ogni pressione; flacone = spruzzo di sapone.
+   */
+  alUsa(o) {
+    if (o === this.contagocce) {
+      const punta = this._pos(o), m = this.mon;
+      if (m && Math.hypot(punta.x - m.c.x, punta.z - m.c.z) < m.R + 0.06) this._gocciaMoneta(punta);
+      else { this.suoni?.suono('goccia'); this._lanciaGoccia(punta, this.matGoccia, Y_PIANO + 0.003, (q) => this._chiazza(q)); }
+    }
+    if (o === this.flacone) this._spruzzaSapone();
+  }
+
   /** Una goccia dal contagocce sulla moneta. */
   _gocciaMoneta(da) {
     const m = this.mon; if (!m) return;
@@ -826,12 +990,15 @@ export class ModuloAcqua {
     } else this._pannello();
   }
 
-  /** Fa cadere una goccia da `da` fino all'altezza `fino`, poi chiama `arrivo`. */
-  _lanciaGoccia(da, materiale, fino, arrivo) {
-    const r = this._m(REALE.goccia) / 2;   // goccia vera: circa 4-5 mm
+  /**
+   * Fa cadere una goccia da `da` fino all'altezza `fino` (un numero, o una funzione della posizione), poi chiama `arrivo(posizione)`.
+   * Con `vel` (Vector3, unita' della lezione al secondo) la goccia parte con quella velocita' e fa una parabola (spruzzo).
+   */
+  _lanciaGoccia(da, materiale, fino, arrivo, vel = null, scala = 1) {
+    const r = this._m(REALE.goccia) / 2 * scala;   // goccia vera: circa 4-5 mm
     const mesh = new THREE.Mesh(this.geoSfera, materiale); mesh.scale.set(r, r * 1.3, r); mesh.position.copy(da);
     this.scena.add(mesh);
-    this.gocce.push({ mesh, v: 0, fino, arrivo });
+    this.gocce.push({ mesh, v: 0, vel, fino, arrivo });
   }
 
   _creaCapillarita() {
@@ -931,6 +1098,10 @@ export class ModuloAcqua {
       else this._torna(o);
     }
     if (this.par?.cursore.rilascia(o) || this.leva?.rilascia(o)) return;
+    if (o === this.provetta && this.tuboProvetta) {   // torna al suo posto, di nuovo piena
+      const t = this.tuboProvetta; t.vuoto = false; t.versando = false;
+      if (t.livello < t.pieno - 0.001) { this._livelloTubo(t, t.pieno); this.suoni?.suono('goccia'); }
+    }
     if (o === this.contagocce || o === this.provetta || o === this.spugna || o === this.flacone || o === this.brocca) { o.userData.tenuto = false; this._torna(o); }
     if (this.assorbenti?.includes(o) && !this._immerso(o)) this._torna(o);
   }
@@ -1185,7 +1356,7 @@ export class ModuloAcqua {
     if (g && g.userData.stato === 'galleggia' && !g.userData.caduta && g.parent === this.scena) g.position.y = this.vasca.centro.y + 0.002 + Math.sin(t * 2) * 0.0008;
     if (this.insetto) {
       const ins = this.insetto, v = this.vasca;
-      if (ins.userData.affonda) {   // con il sapone l'insetto sprofonda e si inclina
+      if (ins.userData.affonda && ora >= ins.userData.affonda) {   // con il sapone l'insetto sprofonda e si inclina
         const s = Math.min(1, (ora - ins.userData.affonda) / 1500);
         ins.position.y = v.centro.y - s * 0.045; ins.rotation.z = s * 0.5;
       } else {                       // pattina in cerchio sulla superficie
@@ -1196,10 +1367,12 @@ export class ModuloAcqua {
     }
     // Gocce che cadono (accelerano verso il basso)
     for (const d of [...this.gocce]) {
-      d.v += 2.5 * dt; d.mesh.position.y -= d.v * dt;
-      if (d.mesh.position.y <= d.fino) {
+      if (d.vel) { d.vel.y -= 6 * dt; d.mesh.position.addScaledVector(d.vel, dt); }   // spruzzo: parabola
+      else { d.v += 2.5 * dt; d.mesh.position.y -= d.v * dt; }                          // goccia: cade dritta
+      const fino = typeof d.fino === 'function' ? d.fino(d.mesh.position) : d.fino;
+      if (d.mesh.position.y <= fino) {
         this.scena.remove(d.mesh); this.gocce.splice(this.gocce.indexOf(d), 1);
-        d.arrivo?.();
+        d.mesh.position.y = fino; d.arrivo?.(d.mesh.position);
       }
     }
     if (this.onda) {
@@ -1207,23 +1380,10 @@ export class ModuloAcqua {
       this.onda.mesh.scale.setScalar(0.01 + s * 0.12); this.onda.mesh.material.opacity = 0.8 * (1 - s);
       if (s >= 1) { this.radice.remove(this.onda.mesh); this.onda = null; }
     }
-    // Flacone tenuto sopra la vaschetta: cade una goccia di sapone. Brocca tenuta sopra la vaschetta: acqua pulita.
+    // Brocca inclinata sopra la vaschetta: l'acqua pulita esce dal beccuccio (il sapone invece si spruzza col tasto: vedi alUsa)
     const v = this.vasca;
-    if (v && this.flacone?.userData.tenuto && !this.sapone && !this._saponeInCorso) {
-      const q = this._pos(this.flacone);
-      if (this._dentroVasca(q, 0) && q.y > v.centro.y + 0.03 && q.y < v.centro.y + 0.3) this._gocciaSapone();
-    }
     const br = this.brocca;
-    if (v && br) {
-      const q = this._pos(br), sopra = br.userData.tenuto && this._dentroVasca(q, -0.05) && q.y > v.centro.y + 0.05 && q.y < v.centro.y + 0.32;
-      if (sopra) {
-        br.userData.verso = (br.userData.verso || 0) + dt;
-        if (!this.getto) { this.getto = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6), new THREE.MeshBasicMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.8 })); this.getto.raycast = () => {}; this.scena.add(this.getto); }
-        const bocca = q.clone().add(br.userData.bocca), lung = Math.max(0.01, bocca.y - v.centro.y);
-        this.getto.visible = true; this.getto.scale.set(1, lung, 1); this.getto.position.set(bocca.x, bocca.y - lung / 2, bocca.z);
-        if (br.userData.verso > 0.8) { br.userData.verso = 0; this._pulisciVasca(); }
-      } else { br.userData.verso = 0; if (this.getto) this.getto.visible = false; }
-    }
+    if (v && br) this._versaBrocca(br, v, t, dt);
     // Moneta: gocce dal contagocce tenuto sopra la moneta; cupola che si abbassa e pozza che si allarga quando trabocca
     const m = this.mon;
     if (m) {
@@ -1233,12 +1393,6 @@ export class ModuloAcqua {
         const q = this._pos(sp);
         if (Math.hypot(q.x - m.c.x, q.z - m.c.z) < m.R + 0.04 && Math.abs(q.y - m.c.y) < 0.07) { sp.userData.asciuga = (sp.userData.asciuga || 0) + dt; if (sp.userData.asciuga > 0.5) { sp.userData.asciuga = 0; this._asciugaMoneta(); } }
         else sp.userData.asciuga = 0;
-      }
-      if (cg && cg.userData.tenuto && ora - m.ultimaGoccia > 600) {
-        const punta = this._pos(cg);
-        if (Math.hypot(punta.x - m.c.x, punta.z - m.c.z) < m.R + 0.03 && punta.y > m.c.y + 0.03 && punta.y < m.c.y + 0.35) {
-          m.ultimaGoccia = ora; this._gocciaMoneta(punta);
-        }
       }
       if (m.traboccata) m.cupola.scale.y += (0.012 * m.kR - m.cupola.scale.y) * Math.min(1, dt * 4);
       const pr = m.pozzaR * Math.max(m.kR, 0.4);   // pozza in proporzione alla moneta
@@ -1272,6 +1426,13 @@ export class ModuloAcqua {
         if (!u.avvisato) { u.avvisato = true; this.suoni?.suono('goccia'); }
         if (u.quanto > 0.25) this._evento(u.nome);
       }
+    }
+    // Acqua nei tubi: pelo orizzontale anche se il tubo e' inclinato; la provetta si puo' versare
+    for (const tb of this.tubi) this._acquaTubo(tb, dt);
+    // Chiazze sul banco: spariscono in qualche secondo
+    if (this.chiazze?.length) for (const c of [...this.chiazze]) {
+      const s = (ora - c.userData.t0) / 4000;
+      if (s >= 1) { this.radice.remove(c); this.chiazze.splice(this.chiazze.indexOf(c), 1); } else c.scale.setScalar(this._m(0.006) * (1 + s * 1.5));
     }
     // Leve a scorrimento: la maniglia segue la mano lungo il binario (temperatura e legami H)
     this.par?.cursore.aggiorna();

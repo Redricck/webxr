@@ -83,11 +83,57 @@ async function carica(loaderGLTF, url, nome, riserva) {
   return g;
 }
 
-/** Banco: un solo gruppo fermo, fuso in poche mesh (da ~40 disegni a uno per materiale). */
+/** Banco: un solo gruppo fermo, fuso in poche mesh (da ~40 disegni a uno per materiale). I cassetti ('cassetto_N') restano a parte. */
 export async function caricaBanco(loaderGLTF, url) {
   const g = await carica(loaderGLTF, url, 'banco', creaBancoSemplice);
-  unisciStatici(g);
+  const cassetti = [];
+  g.traverse((o) => { if (/^cassetto_\d+$/.test(o.name)) cassetti.push(o); });
+  const nelCassetto = (m) => { for (let x = m; x; x = x.parent) if (cassetti.includes(x)) return true; return false; };
+  unisciStatici(g, { escludi: nelCassetto });
+  for (const c of cassetti) {
+    // ogni cassetto e' fuso a parte (si muove da solo); l'interno (vaschetta e attrezzi) e' un gruppo separato che si
+    // nasconde quando il cassetto e' chiuso: da chiuso costa solo il frontale con la maniglia
+    const interno = new THREE.Group(); interno.name = 'interno';
+    for (const o of [...c.children]) if (!/^(frontale|maniglia)/.test(o.name)) interno.attach(o);
+    c.add(interno); unisciStatici(interno); unisciStatici(c, { escludi: (m) => m.parent === interno });
+    interno.visible = false;
+  }
   return g;
+}
+
+/** Quanto scorre un cassetto aperto (m) e velocita' dell'animazione (1/s). */
+const CORSA_CASSETTO = 0.3, VELOCITA_CASSETTO = 4;
+
+/**
+ * Cassetti del banco (v2.21, idea di Riccardo): si aprono e si chiudono premendo il frontale (grilletto, dito o clic);
+ * dentro ci sono attrezzi da laboratorio. `banco` e' la copia del banco nella scena. Restituisce { premibili, aggiorna(dt) }.
+ */
+export function preparaCassetti(banco, suono = () => {}) {
+  const lista = [];
+  const forma = new THREE.BoxGeometry(0.37, 0.24, 0.04);
+  const invisibile = new THREE.MeshBasicMaterial({ visible: false });   // si colpisce col raggio ma non si vede
+  banco.traverse((o) => {
+    if (!/^cassetto_\d+$/.test(o.name)) return;
+    const presa = new THREE.Mesh(forma, invisibile);
+    presa.position.z = 0.01; o.add(presa);
+    const c = { gruppo: o, interno: o.getObjectByName('interno'), z0: o.position.z, aperto: false, t: 0 };
+    presa.userData.nessunSuono = true;
+    presa.userData.azione = () => { c.aperto = !c.aperto; suono(c.aperto ? 'apri' : 'chiudi'); };
+    lista.push(c); c.presa = presa;
+  });
+  return {
+    premibili: lista.map((c) => c.presa),
+    aggiorna(dt) {
+      for (const c of lista) {
+        const fine = c.aperto ? 1 : 0;
+        if (c.t === fine) continue;
+        c.t = c.aperto ? Math.min(1, c.t + dt * VELOCITA_CASSETTO) : Math.max(0, c.t - dt * VELOCITA_CASSETTO);
+        const e = c.t * c.t * (3 - 2 * c.t);   // parte e si ferma dolcemente
+        c.gruppo.position.z = c.z0 + e * CORSA_CASSETTO;
+        if (c.interno) c.interno.visible = c.t > 0;
+      }
+    },
+  };
 }
 
 /**

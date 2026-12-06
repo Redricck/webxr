@@ -52,6 +52,7 @@ export default {
       afferrabili: () => acqua.afferrabili,
       alAfferra: (o) => acqua.alAfferra(o),
       alRilascio: (o) => acqua.alRilascio(o),
+      alUsa: (o) => acqua.alUsa(o),        // tasto della presa: goccia dal contagocce, spruzzo di sapone
       premibili: () => acqua.premibili,    // solo le risposte della Sfida
       schede: [acqua.pannello.mesh],
     };

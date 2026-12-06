@@ -149,10 +149,65 @@ def portaprovette(x, y, z, n=6, colori=(0x4cc3ff, 0xff7a8a, 0xffd25a, 0x7be08a, 
         provetta(tx, y + 0.012, z, colori[i % len(colori)], 0.45 + 0.08 * (i % 3), 0.15, 0.0075)
 
 # ---------------------------------------------------------------------------------------------------
+# Cassetti del banco (v2.21): ogni cassetto e' un oggetto vuoto 'cassetto_N' (posizione = centro del frontale) con frontale,
+# maniglia, vaschetta interna e qualche attrezzo dentro. In three.js (comune/banco.js) si apre e si chiude premendolo:
+# scorre verso lo studente (+z). Il frontale sta 1 cm davanti al mobile (prima era sulla stessa faccia e "sfarfallava").
+# ---------------------------------------------------------------------------------------------------
+def cassetto(n, cx, yy, mat, mat_maniglia, attrezzi):
+    zf = -0.220   # centro del frontale (il mobile finisce a z = -0.23)
+    parti = []
+    # vano scuro dietro il frontale: quando il cassetto e' aperto si vede un'apertura, non il fianco pieno del mobile
+    parti_fisse = scatola('vano', 0.35, 0.22, 0.001, M('vano', 0x1c2126, 0.9), (cx, yy, -0.2288), 0)
+    parti.append(scatola('frontale', 0.37, 0.24, 0.012, mat, (cx, yy, zf), 0.004))
+    parti.append(cilindro('maniglia', 0.007, 0.16, mat_maniglia, (cx, yy + 0.08, zf + 0.016), 12, 'x'))
+    # vaschetta: fondo, fianchi e retro (pareti di 1 cm), profonda 45 cm, alta 11 cm
+    yb, zb0, zb1 = yy - 0.10, zf - 0.006, zf - 0.456
+    zm = (zb0 + zb1) / 2
+    bianco = M('vasc_cassetto', 0xdfe5ea, 0.6)
+    parti.append(scatola('fondo', 0.33, 0.008, 0.45, bianco, (cx, yb, zm), 0))
+    for sx in (-1, 1): parti.append(scatola('fianco', 0.008, 0.11, 0.45, bianco, (cx + sx * 0.161, yb + 0.055, zm), 0))
+    parti.append(scatola('retro', 0.33, 0.11, 0.008, bianco, (cx, yb + 0.055, zb1), 0))
+    if attrezzi:
+        y0 = yb + 0.004
+        ac = M('acciaio', 0x9aa3ab, 0.35, 0.8)
+        # lente d'ingrandimento
+        tornio('lente_anello', [(0.028, 0), (0.034, 0), (0.034, 0.008), (0.028, 0.008)], M('nero', 0x22262a, 0.5), (cx - 0.08, y0, zf - 0.10), 20)
+        cilindro('lente_vetro', 0.029, 0.004, VETRO(), (cx - 0.08, y0 + 0.004, zf - 0.10), 20)
+        scatola('lente_manico', 0.012, 0.012, 0.08, M('nero', 0x22262a, 0.5), (cx - 0.08, y0 + 0.006, zf - 0.17), 0.003)
+        # spatola d'acciaio, termometro, pinzette
+        scatola('spatola', 0.012, 0.003, 0.15, ac, (cx + 0.02, y0 + 0.002, zf - 0.13), 0.001)
+        cilindro('termometro', 0.0035, 0.16, VETRO(), (cx + 0.07, y0 + 0.004, zf - 0.16), 10, 'z')
+        cilindro('termometro_bulbo', 0.0045, 0.012, M('rosso', 0xd2373a, 0.3), (cx + 0.07, y0 + 0.004, zf - 0.08), 10, 'z')
+        scatola('pinzetta_a', 0.004, 0.004, 0.11, ac, (cx + 0.11, y0 + 0.002, zf - 0.28), 0.001)
+        scatola('pinzetta_b', 0.004, 0.004, 0.11, ac, (cx + 0.12, y0 + 0.002, zf - 0.28), 0.001)
+        # pipetta con la pompetta di gomma e due provette coricate
+        cilindro('pipetta', 0.003, 0.12, VETRO(), (cx - 0.05, y0 + 0.004, zf - 0.32), 10, 'x')
+        cilindro('pompetta', 0.009, 0.022, M('gomma_rossa', 0xb8262b, 0.6), (cx + 0.02, y0 + 0.009, zf - 0.32), 12, 'x')
+        for i, c in enumerate((0x4cc3ff, 0xffd25a)):
+            cilindro('provetta_coricata', 0.0075, 0.14, VETRO(), (cx - 0.04 + i * 0.05, y0 + 0.008, zf - 0.23), 12, 'x')
+            cilindro('liquido_coricato', 0.005, 0.05, M('liq' + str(c), c, 0.1, 0, 0.75), (cx - 0.08 + i * 0.05, y0 + 0.008, zf - 0.23), 10, 'x')
+    else:
+        # cassetto in basso: scatola di guanti e rotolo di carta
+        scatola('guanti', 0.24, 0.06, 0.12, M('guanti', 0x5aa0e0, 0.6), (cx, yb + 0.034, zf - 0.12), 0.004)
+        cilindro('carta', 0.04, 0.2, M('carta', 0xf2f2ee, 0.8), (cx, yb + 0.044, zf - 0.3), 20, 'x')
+    nuovi = [o for o in bpy.data.objects if o.parent is None and o.type == 'MESH' and o not in _gia_nei_cassetti and o is not parti_fisse
+             and o.name.split('.')[0] in ('frontale', 'maniglia', 'fondo', 'fianco', 'retro', 'lente_anello', 'lente_vetro', 'lente_manico', 'spatola',
+                                          'termometro', 'termometro_bulbo', 'pinzetta_a', 'pinzetta_b', 'pipetta', 'pompetta', 'provetta_coricata',
+                                          'liquido_coricato', 'guanti', 'carta')]
+    vuoto = bpy.data.objects.new('cassetto_%d' % n, None); bpy.context.scene.collection.objects.link(vuoto)
+    vuoto.location = P(cx, yy, zf)
+    bpy.context.view_layer.update()
+    for o in nuovi:
+        mw = o.matrix_world.copy(); o.parent = vuoto; o.matrix_world = mw
+        _gia_nei_cassetti.add(o)
+
+_gia_nei_cassetti = set()
+
+# ---------------------------------------------------------------------------------------------------
 # 1) BANCO
 # ---------------------------------------------------------------------------------------------------
 def banco():
-    pulisci()
+    pulisci(); _gia_nei_cassetti.clear()
     # Banco a misura reale per lavorare SEDUTI (2026-12-04): piano a 76 cm dal pavimento, cioe' circa 44 cm sotto gli occhi
     # di uno studente seduto (occhi a circa 1,20 m). In three.js il banco si mette sul pavimento del laboratorio (vedi comune/banco.js).
     TOP_Y = 0.76
@@ -172,8 +227,7 @@ def banco():
         scatola('zoccolo', 0.40, 0.03, 0.74, M('zoccolo', 0x3a444d, 0.7), (cx, 0.015, -0.62), 0.002)
         for k in range(2):
             yy = TOP_Y - 0.14 - k * 0.30
-            scatola('cassetto', 0.37, 0.24, 0.012, grigioS, (cx, yy - 0.0, -0.236), 0.004)
-            cilindro('maniglia', 0.007, 0.16, azzurro, (cx, yy + 0.08, -0.215), 12, 'x')
+            cassetto(len([o for o in bpy.data.objects if o.name.startswith('cassetto_')]), cx, yy, grigioS, azzurro, k == 0)
     # schiena del banco e traversa
     scatola('schiena', 0.95, TOP_Y - 0.25, 0.02, grigioS, (0, (TOP_Y - 0.25) / 2 + 0.15, -1.0), 0.003)
     scatola('traversa', 0.95, 0.06, 0.04, grigio, (0, TOP_Y - 0.10, -0.98), 0.003)
@@ -181,7 +235,9 @@ def banco():
     for i, (c, hh) in enumerate([(0x8a4b1a, 0.16), (0x8a4b1a, 0.13), (0xdfe8ee, 0.15), (0x2f6fb0, 0.14)]):
         bottiglia(-0.84 + i * 0.065, TOP_Y, -0.985, c, hh, 0.028)
     tornio('spruzzetta', [(0.0005, 0), (0.026, 0), (0.026, 0.1), (0.016, 0.125), (0.007, 0.14)], M('spruz', 0xf4f4ee, 0.4), (-0.60, TOP_Y, -0.975), 20, chiuso=True)
-    cilindro('spruz_becco', 0.003, 0.07, M('spruz', 0xf4f4ee, 0.4), (-0.58, TOP_Y + 0.17, -0.975), 8)
+    # beccuccio al centro del collo (v2.21: prima era spostato di 2 cm), con la punta piegata in avanti
+    cilindro('spruz_becco', 0.003, 0.05, M('spruz', 0xf4f4ee, 0.4), (-0.60, TOP_Y + 0.163, -0.975), 8)
+    cilindro('spruz_punta', 0.0028, 0.035, M('spruz', 0xf4f4ee, 0.4), (-0.60, TOP_Y + 0.186, -0.96), 8, 'z')
     bunsen(0.80, TOP_Y, -0.96)
     becher(0.64, TOP_Y, -0.98, 0x58c8ff, 0.5)
     beuta(0.70, TOP_Y, -0.9, 0xffd25a, 0.35)

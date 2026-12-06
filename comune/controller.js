@@ -38,6 +38,7 @@ export class GestoreControllerXR {
     this.scena = scena;
     this.afferrabili = afferrabili;
     this.onAfferra = opzioni.onAfferra || (() => {});
+    this.onUsa = opzioni.onUsa || (() => {});   // tasto della presa (VR) o spazio/tasto destro (desktop) mentre si tiene un oggetto
     this.onRilascia = opzioni.onRilascia || (() => {});
     this.premibili = opzioni.premibili || (() => []);   // pulsanti 3D: si premono puntandoli col raggio
     this.onPremi = opzioni.onPremi || (() => {});
@@ -156,7 +157,9 @@ export class GestoreControllerXR {
   _premuto(c, tipo) {
     if (this._ignorato(c)) return;   // input escluso dalle impostazioni
     c.userData.premuti.add(tipo);
-    if (c.userData.tenuto) return;
+    // Tasto della presa (dito medio) mentre si tiene un oggetto piccolo col grilletto = "usa" l'oggetto
+    // (es. spruzza il sapone, fa cadere una goccia dal contagocce): v2.21, richiesta di Riccardo
+    if (c.userData.tenuto) { if (tipo === 'squeeze' && !c.userData.blocco) { this._vibra(c, 0.25, 30); this.onUsa(c.userData.tenuto); } return; }
 
     const colpo = this._primoColpo(c);
     // 1) Grilletto su un pulsante: lo preme
@@ -451,6 +454,7 @@ export class ControlliDesktop {
   constructor(canvas, camera, scena, afferrabili, opzioni = {}) {
     this.canvas = canvas; this.camera = camera; this.scena = scena; this.afferrabili = afferrabili;
     this.onAfferra = opzioni.onAfferra || (() => {});
+    this.onUsa = opzioni.onUsa || (() => {});   // tasto della presa (VR) o spazio/tasto destro (desktop) mentre si tiene un oggetto
     this.onRilascia = opzioni.onRilascia || (() => {});
     this.attivo = opzioni.attivo || (() => true);
     this.premibili = opzioni.premibili || (() => []);   // pulsanti 3D cliccabili col mouse
@@ -471,6 +475,10 @@ export class ControlliDesktop {
     canvas.addEventListener('pointerdown', (e) => this._giu(e));
     canvas.addEventListener('pointermove', (e) => this._muovi(e));
     canvas.addEventListener('pointerup', (e) => this._su(e));
+    // "Usa" l'oggetto tenuto: tasto destro mentre si trascina col sinistro, oppure barra spaziatrice
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.tenuto && this.attivo()) { e.preventDefault(); this.onUsa(this.tenuto); } });
+    canvas.addEventListener('contextmenu', (e) => { if (this.tenuto) e.preventDefault(); });
+    addEventListener('keydown', (e) => { if (e.code === 'Space' && this.tenuto && this.attivo()) { e.preventDefault(); this.onUsa(this.tenuto); } });
     canvas.addEventListener('wheel', (e) => {
       if (!this.attivo()) return;
       e.preventDefault();

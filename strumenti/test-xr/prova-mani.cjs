@@ -52,10 +52,12 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('ci sono pulsanti da toccare', ps.length > 0, `${ps.length}`);
   // Si tocca un pulsante della barra (Ricentra) e si conta quante volte parte onPremi (non cambia la scena)
   const bar = await page.evaluate(() => { const P = window.__piattaforma, v = new P.THREE.Vector3(); let r = null;
-    P.scena.traverse((o) => { if (o.userData?.barra && typeof o.userData.azione === 'function' && !r) { o.getWorldPosition(v); r = { x: v.x, y: v.y, z: v.z }; } });
+    // (dalla v2.21 i pulsanti della barra sono girati verso gli occhi: ci si avvicina lungo la loro normale)
+    P.scena.traverse((o) => { if (o.userData?.barra && typeof o.userData.azione === 'function' && !r) { o.getWorldPosition(v); const n = new P.THREE.Vector3(0, 0, 1).transformDirection(o.matrixWorld); r = { x: v.x, y: v.y, z: v.z, nx: n.x, ny: n.y, nz: n.z }; } });
     window.__prese = 0; const c = P.controller, orig = c.onPremi; c.onPremi = (m) => { window.__prese++; orig(m); }; return r; });
   const menu = bar || ps[ps.length - 1];
-  await punta('right', menu.x, menu.y, menu.z + 0.06); await pausa(500);
+  const nb = menu.nx !== undefined ? menu : { nx: 0, ny: 0, nz: 1 };
+  await punta('right', menu.x + nb.nx * 0.06, menu.y + nb.ny * 0.06, menu.z + nb.nz * 0.06); await pausa(500);
   await punta('right', menu.x, menu.y, menu.z + 0.0); await pausa(600);
   const prese = await page.evaluate(() => window.__prese);
   ok('toccare un pulsante con l\'indice lo preme una volta sola', prese === 1, `${prese} pressioni`);

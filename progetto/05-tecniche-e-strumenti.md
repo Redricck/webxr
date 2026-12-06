@@ -218,6 +218,9 @@ Numeri che abbiamo, **tutti misurati su desktop o stimati, non sul Pico**:
 
 **Copia offline (v2.20):** `sw.js` + `prova-cache.cjs`; regola: ogni pubblicazione cambia la versione, se no il visore resta con i file vecchi. Interruttore `SPENTO`. Vedi `PUBBLICAZIONE.md`.
 
+**Acqua che resta orizzontale (v2.21):** liquido in un contenitore che si inclina = cilindro col materiale tagliato da un piano orizzontale del mondo (`material.clippingPlanes`, `renderer.localClippingEnabled = true`) + ellisse per il pelo (raggio / cos dell'inclinazione). Il vetro trasparente va disegnato DOPO il liquido e con `depthWrite = false`, altrimenti il liquido dentro sparisce. Getti e flussi: una `InstancedMesh` di goccioline lungo una parabola (un disegno solo).
+**Tasto "usa" (v2.21):** `ctx.interazione.alUsa(o)` per azioni con l'oggetto in mano (tasto della presa / spazio). **Banco solido:** lo fa la piattaforma (`sopraIlBanco`), le lezioni non devono fare nulla.
+
 Se il visore scatta, in ordine: togliere il riverbero (`campionatore.js`), ridurre i musicisti o le parti istanziate, abbassare le molecole.
 
 ## 8. Cosa provare a mano sul visore
