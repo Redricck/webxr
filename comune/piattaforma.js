@@ -185,19 +185,27 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     bAvanti.imposta(posMenu.pagina >= np - 1 ? 'disattivo' : 'normale', 'Avanti ▶');
   }
   aggiornaMenu();
+  // v2.22: anche nel menu si sta seduti al banco (richiesta di Riccardo: "sembro seduto per terra"). Il menu sta DIETRO il banco,
+  // un po' piu' piccolo e piu' in alto, cosi' il bordo del banco non ne copre la parte bassa (riga Indietro/Impostazioni/Avanti).
+  const MENU_POS = new THREE.Vector3(0, 2.23, -1.3), MENU_SCALA = 0.9;
+  const IMP_MENU = new THREE.Vector3(1.0, 1.78, -0.72);   // dove si aprono le Impostazioni dal menu (centro del pannello)
+  const mettiMenu = () => { gruppoMenu.position.copy(MENU_POS); gruppoMenu.rotation.set(0, 0, 0); gruppoMenu.scale.setScalar(MENU_SCALA); };
+  mettiMenu();
 
   // =====================================================================================
   // BARRA FISSA nelle lezioni: Ricentra, Menu, rotellina (le lezioni non devono rifarli)
   // =====================================================================================
   const barra = new THREE.Group(); scena.add(barra); barra.visible = false;
-  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(0.5, 0.7, -0.5), () => controller.richiediRicentra(), barra, -0.6).mesh.userData.barra = true;   // userData.barra: i test automatici non li premono
-  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.76, 0.7, -0.5), () => tornaAlMenu(), barra, -0.6).mesh.userData.barra = true;
+  // v2.22: i tre pulsanti formano UN blocco che si gira tutto insieme verso gli occhi (prima giravano uno per uno e si sovrapponevano)
+  const bloccoBarra = new THREE.Group(); bloccoBarra.position.set(0.72, 0.7, -0.5); barra.add(bloccoBarra);
+  pulsante('Ricentra', 0.24, 0.12, new THREE.Vector3(-0.22, 0, 0), () => controller.richiediRicentra(), bloccoBarra).mesh.userData.barra = true;   // userData.barra: i test automatici non li premono
+  pulsante('Menu', 0.2, 0.12, new THREE.Vector3(0.04, 0, 0), () => tornaAlMenu(), bloccoBarra).mesh.userData.barra = true;
 
-  // I pulsanti della barra si girano sempre verso gli occhi: le scritte si leggono intere da qualunque punto (v2.21)
+  // Il blocco della barra si gira sempre verso gli occhi: le scritte si leggono intere da qualunque punto (v2.21-2.22)
   const _occhi = new THREE.Vector3();
   function giraBarra() {
     (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(_occhi);
-    for (const b of barra.children) b.lookAt(_occhi);
+    bloccoBarra.lookAt(_occhi);
   }
 
   // =====================================================================================
@@ -296,9 +304,10 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   function posizionaPannelloImp() {
     if (gruppoMenu.visible) {   // dal menu principale: colonna di destra della dashboard, accanto ai pulsanti (non sopra)
       gruppoMenu.updateMatrixWorld();
-      gruppoImp.position.copy(locale(0.86, 1.2, -0.86)).applyMatrix4(gruppoMenu.matrixWorld);
-      gruppoImp.quaternion.copy(gruppoMenu.quaternion).multiply(_cq.setFromAxisAngle(_asseY, -0.55));
-      gruppoImp.scale.setScalar(0.8 * gruppoMenu.scale.x);
+      // v2.22: accanto al banco, a destra (fuori dal piano: il bordo del banco non lo copre), girato verso gli occhi
+      gruppoImp.position.copy(IMP_MENU).sub(MENU_POS).divideScalar(MENU_SCALA).applyMatrix4(gruppoMenu.matrixWorld);
+      gruppoImp.quaternion.copy(gruppoMenu.quaternion).multiply(_cq.setFromAxisAngle(_asseY, -0.9));
+      gruppoImp.scale.setScalar(0.65 * gruppoMenu.scale.x / MENU_SCALA);
       return;
     }
     const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;   // in VR serve la camera del visore
@@ -344,7 +353,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     return r;
   }
   document.getElementById('impostazioni')?.addEventListener('click', apriImpostazioni);
-  aggiungiRotellina(barra, new THREE.Vector3(0.94, 0.7, -0.5), -0.6).mesh.userData.barra = true;
+  aggiungiRotellina(bloccoBarra, new THREE.Vector3(0.22, 0, 0)).mesh.userData.barra = true;
 
   // =====================================================================================
   // LEZIONE IN CORSO
@@ -415,22 +424,10 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
         // `centro` [x,y,z] in coordinate del mondo; oppure, meglio, `sopra` (m sopra il piano del banco) e `zCentro` (distanza dagli occhi)
         const pv = new THREE.Vector3(...pivot), c = centro ? new THREE.Vector3(...centro) : new THREE.Vector3(0, BANCO.y + sopra, zCentro);
         gruppo.scale.setScalar(scala); gruppo.position.copy(c).addScaledVector(pv, -scala);
-        // Modelli di Blender, caricati una volta sola e alleggeriti (vedi comune/banco.js e comune/unisci.js)
-        banco3D ??= caricaBanco(new GLTFLoader(), new URL(`./modelli/banco.glb?v=${versione}`, import.meta.url).href);
-        sedia3D ??= caricaSedia(new GLTFLoader(), new URL(`./modelli/sedia.glb?v=${versione}`, import.meta.url).href);
-        const banco = (await banco3D).clone(true), sedia = (await sedia3D).clone(true);
-        sedia.userData.seduta = sedia.getObjectByName('sedia_seduta');
-        banco.position.y = PAVIMENTO_SEDUTO;                       // banco e sedia stanno sul pavimento del laboratorio (da seduti)
-        sedia.position.set(SEDIA.x, PAVIMENTO_SEDUTO, SEDIA.z);
-        ambiente.add(banco, sedia);
-        cassetti = preparaCassetti(banco, (n) => audio.suono(n === 'apri' ? 'prendi' : 'tick'));   // cassetti che si aprono
+        await siediAlBanco(ambiente);
+        lezioneAttiva && (lezioneAttiva.alBanco = true);
         // La barra (Ricentra, Menu, rotellina) sta sul bordo destro del banco, piu' piccola e fuori dalla zona degli esperimenti
         barra.scale.setScalar(0.75); barra.position.set(0.245, 0.9, 0.105);
-        // Al banco si sta seduti: altezza degli occhi fissa rispetto al banco (piu' la regolazione "Sedia"), senza la distanza
-        // e l'altezza generali dell'app. In VR si ricentra subito, cosi' il banco e' davanti e all'altezza giusta.
-        if (!alBanco && renderer.xr.isPresenting) rifFuoriBanco = renderer.xr.getReferenceSpace();   // per ritrovare il menu all'uscita
-        alBanco = true; sediaAttiva = sedia; aggiornaImp();
-        if (renderer.xr.isPresenting) controller.richiediRicentra();
         const aMondo = (x, y, z) => new THREE.Vector3(x, y, z).sub(pv).multiplyScalar(scala).add(c);
         return { scala, aMondo, BANCO };
       },
@@ -459,20 +456,53 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   let banco3D = null, sedia3D = null;   // promesse dei modelli del banco e della sedia (vedi ctx.banco)
   let sediaAttiva = null;                // sedia della lezione in corso (la seduta segue l'impostazione "Sedia")
   let cassetti = null;                   // cassetti del banco della lezione in corso (vedi preparaCassetti in banco.js)
-  let rifFuoriBanco = null;              // riferimento della vista (posizione del visore) prima di sedersi al banco: si ripristina all'uscita
+
+  /**
+   * Siede lo studente al banco (menu e lezioni col banco, v2.22): banco e sedia di Blender (caricati una volta sola e alleggeriti,
+   * vedi comune/banco.js e comune/unisci.js) messi in `contenitore`, cassetti attivi, altezza degli occhi fissa rispetto al banco
+   * (piu' la regolazione "Sedia"). Si ricentra SOLO se prima non si era al banco: tra menu e lezioni al banco il posto e' lo
+   * stesso, quindi la vista non si sposta (il menu resta dove l'ultimo Ricentra l'aveva messo).
+   */
+  async function siediAlBanco(contenitore, attiva = true) {
+    banco3D ??= caricaBanco(new GLTFLoader(), new URL(`./modelli/banco.glb?v=${versione}`, import.meta.url).href);
+    sedia3D ??= caricaSedia(new GLTFLoader(), new URL(`./modelli/sedia.glb?v=${versione}`, import.meta.url).href);
+    const banco = (await banco3D).clone(true), sedia = (await sedia3D).clone(true);
+    sedia.userData.seduta = sedia.getObjectByName('sedia_seduta');
+    banco.position.y = PAVIMENTO_SEDUTO;                       // banco e sedia stanno sul pavimento del laboratorio (da seduti)
+    sedia.position.set(SEDIA.x, PAVIMENTO_SEDUTO, SEDIA.z);
+    contenitore.add(banco, sedia);
+    const c = preparaCassetti(banco, (n) => audio.suono(n === 'apri' ? 'prendi' : 'tick'));   // cassetti che si aprono
+    if (attiva) attivaBanco(sedia, c);
+    return { banco, sedia, cassetti: c };
+  }
+  function attivaBanco(sedia, c) {
+    const prima = alBanco;
+    alBanco = true; sediaAttiva = sedia; cassetti = c; aggiornaImp();
+    if (!prima && renderer.xr.isPresenting) controller.richiediRicentra();
+  }
+  function lasciaBanco() {
+    if (!alBanco) return;
+    alBanco = false; sediaAttiva = null; cassetti = null; aggiornaImp();
+    if (renderer.xr.isPresenting) controller.richiediRicentra();   // lezione senza banco (es. orchestra): posizione e altezza delle impostazioni
+  }
+  // Banco e sedia del menu (si caricano la prima volta che si apre il menu)
+  const ambienteMenu = new THREE.Group(); scena.add(ambienteMenu);
+  let bancoMenu = null;
 
   async function avviaLezione(l) {
     chiudiLezione();
     const { ctx, gruppo, bottoni, ambiente } = creaContesto(l);
     const lez = { l, meta: l.meta, modulo: null, gruppo, ambiente, bottoni, ctx, iniziali: [] };
     lezioneAttiva = lez;
-    gruppoMenu.visible = false; barra.visible = true;
+    gruppoMenu.visible = false; barra.visible = true; ambienteMenu.visible = false; cassetti = null;
+    gruppoImp.visible = false; pannelloInfo.mesh.visible = false;   // le Impostazioni aperte nel menu si chiudono entrando nella lezione
     guida(`<b>${l.meta.titolo}.</b> Caricamento...`);
     try {
       lez.modulo = (await import(new URL('lezione.js', l.base).href + `?v=${versione}`)).default;
       await lez.modulo.avvia(ctx);
       // Posizione iniziale di schede e blocchi, per riportarli al loro posto con Ricentra
       lez.iniziali = [...(ctx.interazione.schede || []), ...(ctx.interazione.blocchi || [])].map((m) => ({ m, p: m.position.clone(), r: m.rotation.clone(), s: m.scale.clone() }));
+      if (lezioneAttiva === lez && !lez.alBanco) lasciaBanco();   // lezione senza banco
     } catch (e) {
       console.error(e);
       guida(`<b>Errore nella lezione "${l.meta.titolo}":</b> ${e.message} &nbsp; <a style="color:#fff" href="?r=${Date.now()}">Ricarica senza cache</a>`);
@@ -487,21 +517,19 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     try { lez.modulo?.chiudi?.(); } catch (e) { console.warn('chiudi:', e); }
     scena.remove(lez.gruppo); scena.remove(lez.ambiente);
     barra.position.set(0, 0, 0); barra.scale.setScalar(1); cassetti = null;   // la barra torna al suo posto (la lezione col banco l'aveva spostata)
-    if (alBanco) {   // lasciando il banco tornano posizione, distanza e altezza scelte nelle impostazioni
-      alBanco = false; sediaAttiva = null; aggiornaImp();
-      // La vista torna com'era nel menu (dopo l'ultimo Ricentra fatto li'): il menu si ritrova dove lo si era lasciato,
-      // non davanti al punto in cui si guarda uscendo dalla lezione (richiesta di Riccardo, v2.21)
-      if (renderer.xr.isPresenting) { if (rifFuoriBanco) renderer.xr.setReferenceSpace(rifFuoriBanco); else controller.richiediRicentra(); }
-    }
     laboratorio.visible = true;   // la stanza torna per le altre lezioni e per il menu
     controller?.rilasciaTutto();
   }
 
   function tornaAlMenu() {
     chiudiLezione();
-    barra.visible = false; gruppoMenu.visible = true;
+    barra.visible = false; gruppoMenu.visible = true; ambienteMenu.visible = true;
+    gruppoImp.visible = false; pannelloInfo.mesh.visible = false;
+    // Seduti al banco anche nel menu: stessa posizione delle lezioni al banco, quindi niente ricentro passando dall'uno alle altre
+    if (bancoMenu) attivaBanco(bancoMenu.sedia, bancoMenu.cassetti);
+    else siediAlBanco(ambienteMenu, false).then((b) => { bancoMenu = b; if (!lezioneAttiva) attivaBanco(b.sedia, b.cassetti); });
     aggiornaMenu();
-    vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.4, -1.0), 1.5, 0, 0.1);
+    vistaDesktop?.impostaVista(new THREE.Vector3(0, 1.75, -1.2), 1.7, 0, 0.12);
     guida(`<b>${inSviluppo ? 'Area sviluppo (lezioni non approvate)' : 'Lezioni VR'}.</b> Scegli la materia, poi l'esperienza: usa i pulsanti Indietro / Avanti.`);
   }
 
@@ -510,7 +538,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   function riportaOggetti() {
     const lez = lezioneAttiva;
     if (lez) { for (const { m, p, r, s } of lez.iniziali) { m.position.copy(p); m.rotation.copy(r); m.scale.copy(s); } lez.ctx.interazione.riporta?.(); }
-    if (!lez) { gruppoMenu.position.set(0, 1.55, -1.05); gruppoMenu.rotation.set(0, 0, 0); gruppoMenu.scale.setScalar(1); }
+    if (!lez) mettiMenu();
     if (gruppoImp.visible) riposizionaImp = 4;   // il pannello Impostazioni NON va all'origine: si rimette davanti allo sguardo
   }
   function bloccoDi(colpito) {
@@ -580,7 +608,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   if (supporto.vr) {
     document.getElementById('pulsanti')?.prepend(creaPulsanteXR(renderer, 'immersive-vr', {
       onInizio: () => controller.richiediRicentraStabile(),   // un solo ricentro, a testa ferma
-      onFine: () => { controller.rilasciaTutto(); rifFuoriBanco = null; },
+      onFine: () => controller.rilasciaTutto(),
     }));
   }
 

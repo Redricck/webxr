@@ -32,7 +32,8 @@ const controlla = (nome, ok, dett = '') => { if (!ok) errori++; console.log(`${o
 
   // Cassetti: premendo il frontale si apre (scorre verso lo studente), premendo di nuovo si chiude
   const cas = await page.evaluate(async () => {
-    const P = window.__piattaforma, cs = []; P.scena.traverse((o) => { if (/^cassetto_\d+$/.test(o.name)) cs.push(o); });
+    const P = window.__piattaforma, cs = [], vis = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+    P.scena.traverse((o) => { if (/^cassetto_\d+$/.test(o.name) && vis(o.parent)) cs.push(o); });   // solo il banco visibile (quello del menu e' nascosto)
     if (!cs.length) return null;
     const c = cs[0], z0 = c.position.z, presa = c.children.find((m) => m.userData.azione);
     const chiusoNascosto = !c.getObjectByName('interno')?.visible;
@@ -48,7 +49,7 @@ const controlla = (nome, ok, dett = '') => { if (!ok) errori++; console.log(`${o
   const giro = await page.evaluate(() => { const P = window.__piattaforma, v = new P.THREE.Vector3(), occhi = P.camera.getWorldPosition(new P.THREE.Vector3()); let peggio = 1;
     P.scena.traverse((o) => { if (o.userData?.barra && o.visible) { const n = new P.THREE.Vector3(0, 0, 1).transformDirection(o.matrixWorld); const d = occhi.clone().sub(o.getWorldPosition(v)).normalize(); peggio = Math.min(peggio, n.dot(d)); } });
     return peggio; });
-  controlla('i pulsanti della barra guardano gli occhi', giro > 0.98, giro.toFixed(3));
+  controlla('il blocco della barra guarda gli occhi', giro > 0.95, giro.toFixed(3));
 
   // Banco solido: una molecola trascinata sotto il piano resta sopra
   const solido = await page.evaluate(async () => {

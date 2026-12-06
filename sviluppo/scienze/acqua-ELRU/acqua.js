@@ -126,7 +126,7 @@ export class ModuloAcqua {
 
     // Frecce delle forze (tensione superficiale): 2 molecole x (10 sottili + 1 risultante)
     this.frecce = [0, 1].map(() => ({
-      vicine: Array.from({ length: 10 }, () => this._freccia(0x9fd8ff, 0.012, 0.008)),
+      vicine: Array.from({ length: 16 }, () => this._freccia(0x9fd8ff, 0.012, 0.008)),   // in 3D una molecola interna ha fino a 12-14 vicine
       ris: this._freccia(0xffd23f, 0.022, 0.016),
       etichetta: null, testo: '',
     }));
@@ -375,6 +375,20 @@ export class ModuloAcqua {
   }
 
   /** Aggiunge una molecola alla scena con la sua "casa" (posizione di riposo). */
+  /**
+   * Nuvola di `n` molecole attorno a `c` (v2.22: nuvole in 3D, piu' grandi): punti di un reticolo compatto (cubico a facce
+   * centrate) con le vicine a distanza `passo`, presi dal centro verso l'esterno, con un po' di disordine (e' un liquido).
+   */
+  _nuvola(n, c, passo = PASSO, schiaccia = 1) {
+    const k = passo / Math.SQRT2, punti = [];
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) for (let l = -4; l <= 4; l++) {
+      if ((i + j + l) % 2) continue;
+      punti.push(new THREE.Vector3(i * k, j * k * schiaccia, l * k));
+    }
+    punti.sort((a, b) => a.lengthSq() - b.lengthSq() || a.y - b.y);
+    return punti.slice(0, n).map((p) => p.add(new THREE.Vector3((Math.random() - 0.5) * 0.012, (Math.random() - 0.5) * 0.012, (Math.random() - 0.5) * 0.012)).add(c));
+  }
+
   _aggiungi(casa, opz = {}) {
     const g = this._molecola(opz.tipo, opz.scala);
     g.position.copy(casa);
@@ -422,12 +436,15 @@ export class ModuloAcqua {
     let vetro;
     if (mv) { vetro = mv; vetro.scale.set(lx, prof + 0.03, lz); vetro.position.set(centro.x, centro.y - prof - 0.0, centro.z); }
     else { vetro = new THREE.Mesh(new THREE.BoxGeometry(lx, prof + 0.03, lz), this.matVetro); vetro.position.set(centro.x, centro.y - prof / 2 + 0.015, centro.z); }
+    // v2.22: ordine di disegno fisso (acqua, pelo, poi vetro senza profondita'): prima l'acqua e il vetro si scambiavano a ogni
+    // movimento della testa e "sfarfallavano"; l'acqua e' un po' piu' stretta del vetro, cosi' non esce dalle pareti
+    vetro.traverse((o) => { if (o.isMesh) { o.material.depthWrite = false; o.renderOrder = 3; } });
     this.radice.add(vetro);
-    const acqua = new THREE.Mesh(new THREE.BoxGeometry(lx - 0.006, prof, lz - 0.006), this.matAcqua);
-    acqua.position.set(centro.x, centro.y - prof / 2, centro.z); this.radice.add(acqua);
+    const acqua = new THREE.Mesh(new THREE.BoxGeometry(lx * 0.93, prof * 0.97, lz * 0.9), this.matAcqua);
+    acqua.position.set(centro.x, centro.y - prof * 0.97 / 2, centro.z); acqua.renderOrder = 1; this.radice.add(acqua);
     // Pelo dell'acqua: un velo piu' chiaro e lucido in superficie, cosi' si capisce dov'e' l'acqua (v2.21)
-    const pelo = new THREE.Mesh(new THREE.PlaneGeometry(lx - 0.006, lz - 0.006), this.matPelo.clone());
-    pelo.rotation.x = -Math.PI / 2; pelo.position.copy(centro); this.radice.add(pelo);
+    const pelo = new THREE.Mesh(new THREE.PlaneGeometry(lx * 0.93, lz * 0.9), this.matPelo.clone());
+    pelo.rotation.x = -Math.PI / 2; pelo.position.copy(centro); pelo.position.y += 0.001; pelo.renderOrder = 2; this.radice.add(pelo);
     const supporto = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.04, 0.02, lz + 0.04), new THREE.MeshStandardMaterial({ color: 0x5d6b80, roughness: 0.8 }));
     supporto.position.set(centro.x, centro.y - prof - 0.01, centro.z); this.radice.add(supporto);
     return { centro: centro.clone(), lx, lz, prof, acqua, pelo };
@@ -565,15 +582,14 @@ export class ModuloAcqua {
     [['H2S', -1], ['H2O', 1]].forEach(([tipo, lato]) => {
       const eb = this.dati.ebollizione[tipo];
       // Modello grande (non afferrabile) che ruota piano
-      const grande = this._aggiungi(new THREE.Vector3(lato * 0.3, 1.38, -0.82), { tipo, scala: 1.8, mobile: false, legami: false, ampiezza: 0.003 });
+      const grande = this._aggiungi(new THREE.Vector3(lato * 0.3, 1.5, -0.84), { tipo, scala: 1.8, mobile: false, legami: false, ampiezza: 0.003 });
       grande.g.rotation.set(0, 0, 0); grande.r0 = new THREE.Euler(0, 0, 0);
-      this._scritta(tipo === 'H2O' ? 'H₂O · acqua' : 'H₂S · acido solfidrico', new THREE.Vector3(lato * 0.3, 1.47, -0.82), '#ffffff', 0.3);
+      this._scritta(tipo === 'H2O' ? 'H₂O · acqua' : 'H₂S · acido solfidrico', new THREE.Vector3(lato * 0.3, 1.6, -0.84), '#ffffff', 0.3);
       const etStato = this._scritta('molecole unite', new THREE.Vector3(lato * 0.3, 1.03, -0.78), '#7dc8ff', 0.24);
-      // Piccolo gruppo di molecole: unite (vicine) sotto l'ebollizione, gas (sparse e veloci) sopra
-      const cx = lato * 0.3, cy = 1.15;
-      [[0, 0, 0], [PASSO, 0, 0], [-PASSO, 0, 0], [PASSO / 2, PASSO * 0.85, 0], [-PASSO / 2, PASSO * 0.85, 0], [0, 0, PASSO], [0, PASSO * 0.4, -PASSO]]
-        .forEach(([x, y, z]) => this._aggiungi(new THREE.Vector3(cx + x, cy - 0.03 + y, -0.8 + z * 0.6),
-          { tipo, scala: tipo === 'H2S' ? 0.8 : 1, ampiezza: 0.004, legami: tipo === 'H2O', gas: { cx, cy, cz: -0.8 } }));
+      // Nuvola di molecole (v2.22: 3D e piu' grande, richiesta di Riccardo): unite (vicine) sotto l'ebollizione, gas (sparse e veloci) sopra
+      const cx = lato * 0.3, cy = 1.2, cz = -0.8;
+      for (const p of this._nuvola(19, new THREE.Vector3(cx, cy, cz), 0.095))   // passo 0,095: legami H solo tra vicine dirette
+        this._aggiungi(p, { tipo, scala: tipo === 'H2S' ? 0.8 : 1, ampiezza: 0.004, legami: tipo === 'H2O', gas: { cx, cy: cy + 0.04, cz } });
       // Scala delle temperature: zona "gas" (sopra l'ebollizione) colorata, linea dell'ambiente, cursore della temperatura
       const xs = lato * 0.58, zs = -0.85;
       const asta = new THREE.Mesh(this.geoCilPieno, new THREE.MeshStandardMaterial({ color: 0x3a4766 })); asta.scale.set(0.006, ALT, 0.006); asta.position.set(xs, Y0, zs); this.radice.add(asta);
@@ -685,8 +701,9 @@ export class ModuloAcqua {
     const linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(profilo), new THREE.LineBasicMaterial({ color: 0x9fe3ff }));
     this.radice.add(linea);
     this._scritta('menisco concavo', new THREE.Vector3(0.1, 1.33, z), '#9fe3ff', 0.22);
-    this._scritta('- - -  adesione (acqua-vetro)', new THREE.Vector3(-0.14, 0.99, z), '#3ff0d0', 0.25);
-    this._scritta('- - -  coesione (acqua-acqua)', new THREE.Vector3(0.28, 0.99, z), '#8fd3ff', 0.25);
+    // (v2.22: la legenda sta davanti alle molecole, appena sopra il banco: prima finiva sotto il piano)
+    this._scritta('- - -  adesione (acqua-vetro)', new THREE.Vector3(-0.14, Y_PIANO + 0.03, z + 0.14), '#3ff0d0', 0.25);
+    this._scritta('- - -  coesione (acqua-acqua)', new THREE.Vector3(0.24, Y_PIANO + 0.03, z + 0.14), '#8fd3ff', 0.25);
     // A destra: provetta "vera" con il menisco concavo
     const [dP, lP] = REALE.provetta.map((x) => this._m(x));   // provetta vera (25 x 160 mm)
     const t = this._tubo(dP / 2, lP, { versa: true, fondo: true }); t.g.position.set(0.48, 1.02 + dP / 2, -0.72); this._livelloTubo(t, lP * 0.55);
@@ -698,18 +715,20 @@ export class ModuloAcqua {
   }
 
   _creaTensione() {
-    // Blocco d'acqua visto in sezione: 7 colonne x 4 righe, la riga in alto e' la superficie
-    const x0 = -0.5, y0 = 1.09, z = -0.82, NC = 7, NR = 4, DY = 0.075;
+    // Blocco d'acqua in 3D (v2.22): 7 colonne x 4 righe x 3 strati, lo strato in alto e' la superficie.
+    // Cosi' una molecola interna ha vicine in tutte le direzioni (anche davanti e dietro) e la risultante si annulla davvero.
+    const x0 = -0.5, y0 = 1.09, z = -0.82, NC = 7, NR = 4, NS = 3, DY = 0.075, DZ = 0.08;
     const mol = [];
-    for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) {
-      mol.push(this._aggiungi(new THREE.Vector3(x0 + c * 0.08 + (r % 2 ? 0.04 : 0), y0 + r * DY, z), { ampiezza: 0.003, legami: false }));
+    for (let st = 0; st < NS; st++) for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) {
+      mol.push(this._aggiungi(new THREE.Vector3(x0 + c * 0.08 + (r % 2 ? 0.04 : 0) + (st % 2 ? 0.02 : 0), y0 + r * DY, z + (st - 1) * DZ), { ampiezza: 0.003, legami: false }));
     }
     const ySup = y0 + (NR - 1) * DY;
-    const sfondo = new THREE.Mesh(new THREE.PlaneGeometry(NC * 0.08 + 0.08, ySup - y0 + 0.07), new THREE.MeshBasicMaterial({ color: 0x2a6fc0, transparent: true, opacity: 0.25, depthWrite: false }));
-    sfondo.position.set(x0 + (NC - 1) * 0.04 + 0.02, (ySup + y0) / 2, z - 0.05); this.radice.add(sfondo);
+    const sfondo = new THREE.Mesh(new THREE.BoxGeometry(NC * 0.08 + 0.08, ySup - y0 + 0.07, NS * DZ + 0.04), new THREE.MeshBasicMaterial({ color: 0x2a6fc0, transparent: true, opacity: 0.16, depthWrite: false }));
+    sfondo.position.set(x0 + (NC - 1) * 0.04 + 0.03, (ySup + y0) / 2, z); this.radice.add(sfondo);
     this._scritta('ARIA', new THREE.Vector3(x0 + 0.26, ySup + 0.1, z), '#cfe2ff', 0.16);
-    this._scritta('ACQUA (sezione)', new THREE.Vector3(x0 - 0.02, y0 - 0.06, z), '#8fd3ff', 0.22);
-    this.evidenziate = [mol[(NR - 1) * NC + 3], mol[NC + 3]];   // una in superficie e una all'interno
+    this._scritta('ACQUA', new THREE.Vector3(x0 - 0.02, y0 - 0.04, z + 0.16), '#8fd3ff', 0.16);   // davanti al blocco (che ora e' in 3D)
+    const i = (st, r, c) => st * NR * NC + r * NC + c;
+    this.evidenziate = [mol[i(1, NR - 1, 3)], mol[i(1, 1, 3)]];   // strato di mezzo: una in superficie e una all'interno
     this._aloni();
     // Vaschetta con graffetta, insetto e flacone di sapone
     const v = this._vaschetta(new THREE.Vector3(0.45, 1.12, -0.82), 0.3, 0.22, 0.07); this.vasca = v;
@@ -1251,7 +1270,7 @@ export class ModuloAcqua {
       const f = m.fase;
       if (m.gas && m.inGas) {   // gas: le molecole vagano lontane tra loro (piu' veloci se fa piu' caldo)
         const v = m.gas.largo ? 0.5 : 0.5 + caldo, a = m.gas.largo ? 1.8 : 1;
-        bersaglio.set(m.gas.cx + Math.sin(t * 0.7 * v + f) * 0.14 * a, m.gas.cy + Math.sin(t * 0.9 * v + f * 1.7) * 0.09 * a, m.gas.cz + Math.sin(t * 0.6 * v + f * 2.3) * 0.08 * a);
+        bersaglio.set(m.gas.cx + Math.sin(t * 0.7 * v + f) * 0.17 * a, m.gas.cy + Math.sin(t * 0.9 * v + f * 1.7) * 0.13 * a, m.gas.cz + Math.sin(t * 0.6 * v + f * 2.3) * 0.13 * a);
       } else {                  // unite: piccola "danza" attorno alla posizione di riposo
         const a = m.ampiezza;
         bersaglio.set(m.casa.x + Math.sin(t * 2.1 + f) * a, m.casa.y + Math.sin(t * 2.7 + f * 1.3) * a, m.casa.z + Math.sin(t * 1.9 + f * 0.7) * a);

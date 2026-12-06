@@ -93,9 +93,10 @@ export async function caricaBanco(loaderGLTF, url) {
   for (const c of cassetti) {
     // ogni cassetto e' fuso a parte (si muove da solo); l'interno (vaschetta e attrezzi) e' un gruppo separato che si
     // nasconde quando il cassetto e' chiuso: da chiuso costa solo il frontale con la maniglia
-    const interno = new THREE.Group(); interno.name = 'interno';
-    for (const o of [...c.children]) if (!/^(frontale|maniglia)/.test(o.name)) interno.attach(o);
-    c.add(interno); unisciStatici(interno); unisciStatici(c, { escludi: (m) => m.parent === interno });
+    // (il gruppo va messo nel cassetto PRIMA di spostarci le parti: attach conserva la posizione nel mondo)
+    const interno = new THREE.Group(); interno.name = 'interno'; c.add(interno); c.updateWorldMatrix(true, true);
+    for (const o of [...c.children]) if (o !== interno && !/^(frontale|maniglia)/.test(o.name)) interno.attach(o);
+    unisciStatici(interno); unisciStatici(c, { escludi: (m) => m.parent === interno });
     interno.visible = false;
   }
   return g;

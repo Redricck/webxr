@@ -267,9 +267,13 @@ class XRControllerModelFactory {
 					}
 
 					this.gltfLoader.setPath( '' );
-					this.gltfLoader.load( controllerModel.motionController.assetUrl, ( asset ) => {
+					// (webXR, v2.22) indirizzo salvato prima del caricamento: se intanto il controller si scollega (passaggio alle mani)
+					// motionController diventa null e three.js originale dava un errore "reading 'assetUrl'"
+					const assetUrl = controllerModel.motionController.assetUrl;
+					this.gltfLoader.load( assetUrl, ( asset ) => {
 
-						this._assetCache[ controllerModel.motionController.assetUrl ] = asset;
+						this._assetCache[ assetUrl ] = asset;
+						if ( ! controllerModel.motionController ) return;
 
 						scene = asset.scene.clone();
 

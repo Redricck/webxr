@@ -68,6 +68,9 @@ Punto di ripresa. Lavoro iniziato il 2026-12-05 su richiesta di Riccardo, in qua
 Vedi CLAUDE.md. Disegni (emulatore, contati come in prova-prestazioni): quasi invariati (+4 al massimo; i cassetti chiusi costano solo il frontale).
 Da provare sul Pico 4: dashboard del menu, menu che non si sposta uscendo dalle lezioni, scritte della barra, cassetti, banco solido, tasto medio per sapone e contagocce (anche con le mani: pollice+medio), provetta da inclinare, getto della brocca.
 
+## Secondo giro (v2.22, 2026-12-06, ramo `correzioni-pico-2`)
+Vedi CLAUDE.md. Da provare sul Pico 4: menu al banco (altezza e distanza), blocco Ricentra/Menu/Impostazioni, cassetti, nuvole di molecole, vaschetta.
+
 ## Misure (disegni per occhio, emulatore; prima -> dopo)
 | Scena | prima | dopo |
 |---|---|---|

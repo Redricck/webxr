@@ -160,13 +160,13 @@ def cassetto(n, cx, yy, mat, mat_maniglia, attrezzi):
     parti_fisse = scatola('vano', 0.35, 0.22, 0.001, M('vano', 0x1c2126, 0.9), (cx, yy, -0.2288), 0)
     parti.append(scatola('frontale', 0.37, 0.24, 0.012, mat, (cx, yy, zf), 0.004))
     parti.append(cilindro('maniglia', 0.007, 0.16, mat_maniglia, (cx, yy + 0.08, zf + 0.016), 12, 'x'))
-    # vaschetta: fondo, fianchi e retro (pareti di 1 cm), profonda 45 cm, alta 11 cm
-    yb, zb0, zb1 = yy - 0.10, zf - 0.006, zf - 0.456
+    # cassetto vero e proprio: fondo, fianchi e retro (pareti di 1,2 cm), profondo 45 cm, alto 17 cm (v2.22: prima 11 cm, non si capiva)
+    yb, zb0, zb1, hp = yy - 0.10, zf - 0.006, zf - 0.456, 0.17
     zm = (zb0 + zb1) / 2
-    bianco = M('vasc_cassetto', 0xdfe5ea, 0.6)
-    parti.append(scatola('fondo', 0.33, 0.008, 0.45, bianco, (cx, yb, zm), 0))
-    for sx in (-1, 1): parti.append(scatola('fianco', 0.008, 0.11, 0.45, bianco, (cx + sx * 0.161, yb + 0.055, zm), 0))
-    parti.append(scatola('retro', 0.33, 0.11, 0.008, bianco, (cx, yb + 0.055, zb1), 0))
+    bianco = M('vasc_cassetto', 0xb3bdc6, 0.6)
+    parti.append(scatola('fondo', 0.34, 0.01, 0.45, bianco, (cx, yb, zm), 0))
+    for sx in (-1, 1): parti.append(scatola('fianco', 0.012, hp, 0.45, bianco, (cx + sx * 0.164, yb + hp / 2, zm), 0.002))
+    parti.append(scatola('retro', 0.34, hp, 0.012, bianco, (cx, yb + hp / 2, zb1), 0.002))
     if attrezzi:
         y0 = yb + 0.004
         ac = M('acciaio', 0x9aa3ab, 0.35, 0.8)

@@ -83,3 +83,11 @@ Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata
 - `ctx.interazione.alUsa(o)`: tasto della presa (dito medio) con un oggetto in mano; sul computer barra spaziatrice o tasto destro.
 - Acqua: leve appoggiate sul banco; acqua nei tubi tagliata da un piano orizzontale (`renderer.localClippingEnabled`, `_acquaTubo` in `acqua.js`): il pelo resta orizzontale e la provetta si versa; vetro dei tubi piu' trasparente; getto della brocca solo inclinandola (`_versaBrocca`, InstancedMesh); sapone spruzzato col tasto medio verso dove punta il controller (`_spruzzaSapone`); contagocce: una goccia per pressione. Testi nuovi dei passi scritti da Claude, da controllare.
 - Test: `strumenti/test-xr/prova-banco.cjs`. Mai provato sul Pico 4.
+
+## Secondo giro dopo la prova sul Pico 4 (2026-12-06, v2.22, ramo `correzioni-pico-2`)
+- Anche nel MENU si sta seduti al banco con la sedia (`siediAlBanco`, `ambienteMenu` in `piattaforma.js`): menu dietro il banco (`MENU_POS`, `MENU_SCALA` 0,9), Impostazioni a destra accanto al banco (`IMP_MENU`). Tra menu e lezioni al banco la vista non si ricentra; si ricentra solo passando a/da una lezione senza banco. Le Impostazioni si chiudono entrando/uscendo da una lezione.
+- Barra: i tre pulsanti sono un blocco unico (`bloccoBarra`) girato verso gli occhi.
+- Cassetti: interno messo nel cassetto prima dell'attach (prima compariva altrove), fianchi alti 17 cm.
+- Acqua: nuvole di 19 molecole in 3D nel Paradosso (`_nuvola`, reticolo a facce centrate, passo 0,095), Tensione con blocco 7x4x3 e 16 frecce, legenda dell'Adesione sopra il banco, vaschetta: acqua piu' stretta del vetro e ordine di disegno fisso (niente sfarfallio).
+- Proporzioni verificate: stanza 7x8 m alta 3,2 m, bancone in fondo 94 cm (da laboratorio, in piedi), banco 76 cm (seduti), sedia 46 cm, occhi da seduti a 1,20 m dal pavimento.
+- `comune/lib/three/jsm/webxr/XRControllerModelFactory.js`: piccola correzione (controller scollegato durante il caricamento del modello).
