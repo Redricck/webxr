@@ -106,3 +106,9 @@ Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata
 - Menu principale: maniglia "pizzica qui per spostare il menu" sopra il titoletto (in `grandi`: presa come blocco).
 - Impostazione "Nitidezza" (normale/alta: framebuffer 1,35 e niente foveation), applicata all'ingresso in VR (asterisco se cambiata dentro).
 - Wolvic: pizzico pollice+medio = "Indietro" del browser (esce dalla VR): non si puo' bloccare dalla pagina. Mai provato sul Pico 4.
+
+## App nativa in Unity (2026-12-07, decisione di Riccardo)
+- La decisione del 2026-12-03 "niente APK" e' superata: nel browser non arrivano le mani con le dita (Pico Browser: nessuna mano; Wolvic: mani senza articolazioni, testi sgranati, uscite dalla VR). Riccardo ha scelto Unity (SDK PICO, mani identiche al menu del Pico) dopo un confronto dei motori (Unity, Godot, Unreal, StereoKit, OpenXR nativo).
+- Unity 6000.3.30f1 (6.3 LTS) con Android sul PC di Riccardo; Claude lavora via Remote Control. Progetto: `C:\Users\Samsung\webXR\app-pico` (git locale, per ora fuori da questo repository). Installazione sul Pico via cavo (modalita' sviluppatore + adb).
+- Prototipo 1: mani con dita, banco e sedia (GLB di questo repository), testo di prova, build e installazione. Poi: graffetta, lezioni come contenuti scaricabili da GitHub Pages, comando e "vista" dei visori dal PC del docente (stato e posizioni, non video).
+- L'app web resta online e mantenuta finche' l'app nativa non fa tutto meglio. Blender resta lo strumento per i modelli.
