@@ -206,6 +206,30 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   function giraBarra() {
     (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(_occhi);
     bloccoBarra.lookAt(_occhi);
+    if (comandiSedia.visible) comandiSedia.lookAt(_occhi);
+  }
+
+  // =====================================================================================
+  // COMANDI DELLA SEDUTA (v2.23, richiesta di Riccardo): guardando in basso, a destra della sedia, quattro tasti:
+  // sedia su/giu' (la stessa regolazione "Sedia" delle Impostazioni) e posto avanti/indietro rispetto al banco.
+  // Avanti c'e' un limite: il bordo del banco resta almeno 12 cm davanti agli occhi (come il busto contro un tavolo vero).
+  // =====================================================================================
+  const POSTO_MIN = -0.3, POSTO_MAX = 0.08, PASSO_POSTO = 0.04;
+  const comandiSedia = new THREE.Group(); comandiSedia.visible = false; scena.add(comandiSedia);
+  const bSedia = {};
+  bSedia.stato = pulsante('Sedia', 0.27, 0.06, new THREE.Vector3(0, 0.075, 0), () => {}, comandiSedia);
+  pulsante('▲ su', 0.13, 0.07, new THREE.Vector3(-0.07, 0, 0), () => cambiaAlza(0.05), comandiSedia);
+  pulsante('▼ giù', 0.13, 0.07, new THREE.Vector3(-0.07, -0.08, 0), () => cambiaAlza(-0.05), comandiSedia);
+  pulsante('▲ avanti', 0.13, 0.07, new THREE.Vector3(0.07, 0, 0), () => cambiaPosto(PASSO_POSTO), comandiSedia);
+  pulsante('▼ indietro', 0.13, 0.07, new THREE.Vector3(0.07, -0.08, 0), () => cambiaPosto(-PASSO_POSTO), comandiSedia);
+  /** Avvicina (d > 0) o allontana lo studente dal banco: si sposta il riferimento del visore lungo la profondita' della scena. */
+  function cambiaPosto(d) {
+    const v = Math.round((imp.get('posto') + d) * 100) / 100;
+    if (v > POSTO_MAX + 1e-6 || v < POSTO_MIN - 1e-6) { audio.suono('errore'); return; }
+    imp.imposta('posto', v); aggiornaImp(); audio.suono('tick');
+    const rif = renderer.xr.getReferenceSpace();
+    if (rif && renderer.xr.isPresenting) renderer.xr.setReferenceSpace(rif.getOffsetReferenceSpace(new XRRigidTransform({ x: 0, y: 0, z: d })));
+    else if (vistaDesktop) { vistaDesktop.raggio = Math.max(0.3, vistaDesktop.raggio - d); vistaDesktop._aggiornaCamera(); }   // sul computer: la vista si avvicina
   }
 
   // =====================================================================================
@@ -232,7 +256,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   // =====================================================================================
   // Le impostazioni sono comuni a tutte le lezioni. Alla prima apertura si copiano quelle gia' scelte in scienze-vr.
   try { if (!localStorage.getItem('webxr-impostazioni') && localStorage.getItem('scienze-vr-impostazioni')) localStorage.setItem('webxr-impostazioni', localStorage.getItem('scienze-vr-impostazioni')); } catch (e) { /* ok */ }
-  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0, sedia: 0 });
+  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0, sedia: 0, posto: 0 });
   let alBanco = false;   // true durante una lezione al banco (ctx.banco): si sta sempre seduti e l'altezza si regola con la sedia
   const DISTANZE = { vicino: 0.5, normale: 0, lontano: -0.3 };
   const gruppoImp = new THREE.Group(); scena.add(gruppoImp); gruppoImp.visible = false;
@@ -265,9 +289,17 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     controller.opzioniRicentra.altezzaFissa = seduto ? 1.8 : null;
     controller.opzioniRicentra.altezzaMinima = seduto ? 0 : 1.2;
     controller.opzioniRicentra.alza = alBanco ? -imp.get('sedia') : imp.get('alza');
-    controller.opzioniRicentra.avanti = alBanco ? 0 : DISTANZE[imp.get('distanza')];
+    controller.opzioniRicentra.avanti = alBanco ? imp.get('posto') : DISTANZE[imp.get('distanza')];
     laboratorio.position.y = seduto ? PAVIMENTO_SEDUTO : 0;   // da seduti si vede la stanza come la vede chi e' seduto
-    if (sediaAttiva) sediaAttiva.userData.seduta.position.y = imp.get('sedia');   // la seduta sale/scende con lo studente
+    if (sediaAttiva) {
+      sediaAttiva.userData.seduta.position.y = imp.get('sedia');   // la seduta sale/scende con lo studente
+      sediaAttiva.position.z = SEDIA.z - imp.get('posto');          // e la sedia va avanti/indietro con lui
+    }
+    // Comandi della seduta: a destra della sedia, all'altezza della mano appoggiata, seguono sedia e posto
+    comandiSedia.visible = alBanco;
+    comandiSedia.position.set(0.36, PAVIMENTO_SEDUTO + 0.66 + imp.get('sedia'), SEDIA.z - 0.08 - imp.get('posto'));
+    const cmS = Math.round(imp.get('sedia') * 100), cmP = Math.round(imp.get('posto') * 100), seg = (n) => (n > 0 ? '+' : '') + n;
+    bSedia.stato.imposta('disattivo', `Sedia ${seg(cmS)} · Posto ${seg(cmP)}`);
   }
   const cambiaVol = (nome, d) => { imp.imposta(nome, Math.min(1, Math.max(0, Math.round((imp.get(nome) + d) * 10) / 10))); aggiornaImp(); audio.suono('tick'); };
   bImp.audio = pressImp('Audio', 0.5, 0, 0, () => { audio.sblocca(); imp.imposta('audio', !imp.get('audio')); aggiornaImp(); audio.suono('click'); });
@@ -490,6 +522,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   let bancoMenu = null;
 
   async function avviaLezione(l) {
+    controller?.rilasciaTutto();   // (v2.23) un attrezzo del banco del menu tenuto in mano torna al suo banco
     chiudiLezione();
     const { ctx, gruppo, bottoni, ambiente } = creaContesto(l);
     const lez = { l, meta: l.meta, modulo: null, gruppo, ambiente, bottoni, ctx, iniziali: [] };
@@ -553,9 +586,14 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   }
 
   // --- Ingressi: controller del visore + mouse su desktop ---
-  const afferrabili = () => inter().afferrabili?.() || [];
-  const alAfferra = (o) => { audio.sblocca(); inter().alAfferra?.(o); };
-  const alRilascio = (o) => { delete o.userData.corrBanco; sopraIlBanco(o, false); inter().alRilascio?.(o); };
+  // (v2.23) anche gli attrezzi dei cassetti si prendono: li gestisce comune/banco.js, la lezione non li vede
+  const afferrabili = () => [...(inter().afferrabili?.() || []), ...(cassetti?.attrezzi() || [])];
+  const alAfferra = (o) => { audio.sblocca(); if (cassetti?.possiede(o)) { cassetti.afferra(o); audio.suono('prendi'); return; } inter().alAfferra?.(o); };
+  const alRilascio = (o) => {
+    delete o.userData.corrBanco; sopraIlBanco(o, false);
+    if (cassetti?.possiede(o)) { cassetti.rilascia(o); return; }
+    inter().alRilascio?.(o);
+  };
 
   // BANCO SOLIDO (v2.21, richiesta di Riccardo): al banco gli oggetti tenuti in mano non possono entrare nel piano.
   // Ogni fotogramma si toglie la correzione del fotogramma prima, si guarda il punto piu' basso delle parti VISIBILI
@@ -641,7 +679,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     if (gruppoImp.visible) aggiornaStatoMani();
     controller.aggiorna(frame); visuali.aggiorna(frame); aggiornaMenuPolso();
     if (alBanco) { for (const c of controller.controller) if (c.userData.tenuto) sopraIlBanco(c.userData.tenuto); if (vistaDesktop?.tenuto) sopraIlBanco(vistaDesktop.tenuto, false); }
-    if (barra.visible) giraBarra();
+    if (barra.visible || comandiSedia.visible) giraBarra();
     cassetti?.aggiorna(Math.min(0.1, (t - (tPrima ?? t)) / 1000)); tPrima = t;
     try { lezioneAttiva?.modulo?.aggiorna?.(t / 1000); } catch (e) { console.error(e); }
     istanze.prepara();
@@ -668,5 +706,5 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   }
 
   // Per i test automatici da console / script (non serve all'utente).
-  window.__piattaforma = { THREE, renderer, vistaDesktop, tempi, istanze, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, controller, get lezioneAttiva() { return lezioneAttiva; } };
+  window.__piattaforma = { THREE, renderer, vistaDesktop, tempi, istanze, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, comandiSedia, imp, get cassetti() { return cassetti; }, controller, get lezioneAttiva() { return lezioneAttiva; } };
 }

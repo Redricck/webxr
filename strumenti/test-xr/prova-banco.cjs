@@ -96,6 +96,56 @@ const controlla = (nome, ok, dett = '') => { if (!ok) errori++; console.log(`${o
   controlla('provetta rovesciata: l\'acqua esce', prov.vuota < prov.pieno * 0.2, `${prov.pieno.toFixed(3)} -> ${prov.vuota.toFixed(3)}`);
   controlla('lasciata, la provetta torna piena', Math.abs(prov.dopo - prov.pieno) < 1e-6);
 
+  // v2.23: flacone e brocca restano dove li si lascia (sul banco), non tornano all'inizio
+  const resta = await page.evaluate(async () => {
+    const a = window.__acqua; a.avvia('tensione'); const f = a.flacone, i0 = f.userData.inizio.clone();
+    a.alAfferra(f); f.position.set(-0.1, 1.2, -0.7); f.rotation.set(0.5, 1, 0.3); a.alRilascio(f);
+    const su = f.position.clone(), dritto = Math.abs(new window.__piattaforma.THREE.Euler().setFromQuaternion(f.quaternion, 'YXZ').x) < 1e-3;
+    a.alAfferra(f); f.position.set(9, 1.2, -0.7); a.alRilascio(f); const fuori = f.position.distanceTo(i0);
+    return { lontano: su.distanceTo(i0), y: su.y, dritto, fuori };
+  });
+  controlla('flacone lasciato sul banco: resta li\', dritto e appoggiato', resta.lontano > 0.2 && Math.abs(resta.y - 1.02) < 1e-6 && resta.dritto, JSON.stringify(resta));
+  controlla('flacone lasciato fuori dal banco: torna al suo posto', resta.fuori < 1e-6);
+
+  // v2.23: Tensione con 45 molecole; moneta da 2 euro bimetallica (texture disegnata)
+  const ten = await page.evaluate(() => { const a = window.__acqua; a.avvia('tensione'); const n = a.molecole.length; a.avvia('moneta'); return { n, euro: !!a._texEuro }; });
+  controlla('Tensione: blocco di 45 molecole (meno confusione)', ten.n === 45, ten.n);
+  controlla('moneta da 2 euro disegnata', ten.euro);
+
+  // v2.23: attrezzi dei cassetti: si prendono solo a cassetto aperto, si lasciano sul banco, sopra il cassetto tornano a posto
+  const att = await page.evaluate(async () => {
+    const P = window.__piattaforma, T = P.THREE, C = P.cassetti; if (!C) return null;
+    const chiusi = C.attrezzi().length;
+    const vis = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+    const cs = []; P.scena.traverse((o) => { if (/^cassetto_\d+$/.test(o.name) && vis(o.parent)) cs.push(o); });
+    const c = cs.find((x) => x.getObjectByName('attrezzo')); c.children.find((m) => m.userData.azione).userData.azione();
+    await new Promise((r) => setTimeout(r, 700));
+    const lista = C.attrezzi(), a = lista[0], nomi = lista.map((x) => x.userData.attrezzo);
+    C.afferra(a); P.scena.attach(a); a.position.set(-0.4, 1.5, -0.6); C.rilascia(a);
+    const w = a.getWorldPosition(new T.Vector3()), sulBanco = a.parent !== c.getObjectByName('interno') && Math.abs(w.y - (1.36 + a.userData.sotto)) < 0.01;
+    C.afferra(a); P.scena.attach(a); const wi = c.getObjectByName('interno').localToWorld(a.userData.casa.p.clone()); a.position.copy(wi).add(new T.Vector3(0, 0.08, 0)); C.rilascia(a);
+    const aCasa = a.parent === c.getObjectByName('interno') && a.position.distanceTo(a.userData.casa.p) < 1e-6;
+    c.children.find((m) => m.userData.azione).userData.azione();
+    return { chiusi, n: lista.length, nomi, sulBanco, aCasa };
+  });
+  controlla('attrezzi: nessuno prendibile a cassetti chiusi, prendibili a cassetto aperto', att && att.chiusi === 0 && att.n >= 2, att && `${att.n}: ${att.nomi.join(', ')}`);
+  controlla('attrezzo lasciato sul banco: appoggiato sul piano', att?.sulBanco);
+  controlla('attrezzo lasciato sopra il cassetto: torna al suo posto', att?.aCasa);
+
+  // v2.23: comandi della seduta (a destra della sedia): posto avanti con limite, sedia su/giu'
+  const sed = await page.evaluate(() => {
+    const P = window.__piattaforma, g = P.comandiSedia, tasti = {}; g.traverse((o) => { if (o.userData.pulsante) tasti[o.userData.pulsante.testo] = o; });
+    const premi = (t) => tasti[t].userData.azione(); P.imp.imposta('posto', 0); P.imp.imposta('sedia', 0);
+    for (let i = 0; i < 10; i++) premi('▲ avanti'); const max = P.imp.get('posto');
+    premi('▼ indietro'); const dopo = P.imp.get('posto'); premi('▲ su'); const sedia = P.imp.get('sedia');
+    const pos = g.getWorldPosition(new P.THREE.Vector3());
+    premi('▼ giù'); P.imp.imposta('posto', 0); premi('▲ avanti'); premi('▼ indietro');
+    return { visibile: g.visible, max, dopo, sedia, x: pos.x, y: pos.y };
+  });
+  controlla('comandi della seduta visibili, a destra e in basso', sed.visibile && sed.x > 0.2 && sed.y < 1.36, JSON.stringify(sed));
+  controlla('avanti fino al limite (bordo del banco 12 cm davanti agli occhi)', Math.abs(sed.max - 0.08) < 1e-6 && Math.abs(sed.dopo - 0.04) < 1e-6);
+  controlla('sedia su di 5 cm', Math.abs(sed.sedia - 0.05) < 1e-6);
+
   controlla('nessun errore nella pagina', problemi.length === 0, problemi.slice(0, 2).join(' | '));
   console.log(errori ? `\nErrori: ${errori}` : '\nTutto ok');
   await browser.close(); server.close(); process.exit(errori ? 1 : 0);

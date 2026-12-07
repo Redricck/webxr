@@ -128,7 +128,8 @@ def beuta(x, y, z, colore=None, livello=0.3, h=0.14, r=0.042):
 
 def bottiglia(x, y, z, colore=0x8a4b1a, h=0.15, r=0.03, tappo=0xf2f2f2, etichetta=True):
     prof = [(0.0005, 0), (r, 0.0), (r, h * 0.62), (r * 0.75, h * 0.74), (r * 0.3, h * 0.84), (r * 0.3, h)]
-    tornio('bottiglia', prof, M('bott' + str(colore), colore, 0.25, 0, 0.82), (x, y, z), 20, chiuso=True)
+    # v2.23: bottiglie opache (prima trasparenti all'82%: venivano disegnate sopra le scritte delle lezioni davanti)
+    tornio('bottiglia', prof, M('bott' + str(colore), colore, 0.25, 0, 1.0), (x, y, z), 20, chiuso=True)
     cilindro('tappo', r * 0.36, 0.022, M('tappo' + str(tappo), tappo, 0.5), (x, y + h + 0.008, z), 14)
     if etichetta:
         tornio('etichetta', [(r * 1.004, h * 0.18), (r * 1.01, h * 0.18), (r * 1.01, h * 0.5), (r * 1.004, h * 0.5)], M('etic', 0xf4f1e8, 0.8), (x, y, z), 20)
@@ -232,15 +233,17 @@ def banco():
     scatola('schiena', 0.95, TOP_Y - 0.25, 0.02, grigioS, (0, (TOP_Y - 0.25) / 2 + 0.15, -1.0), 0.003)
     scatola('traversa', 0.95, 0.06, 0.04, grigio, (0, TOP_Y - 0.10, -0.98), 0.003)
     # decorazioni solo negli angoli in fondo al piano (x oltre +-0.6): la zona centrale resta libera per gli esperimenti
+    # v2.23: gli oggetti appoggiati stanno 1,5 mm SOPRA il piano: con la base sullo stesso piano del banco "lampeggiavano"
+    SU = TOP_Y + 0.0015
     for i, (c, hh) in enumerate([(0x8a4b1a, 0.16), (0x8a4b1a, 0.13), (0xdfe8ee, 0.15), (0x2f6fb0, 0.14)]):
-        bottiglia(-0.84 + i * 0.065, TOP_Y, -0.985, c, hh, 0.028)
-    tornio('spruzzetta', [(0.0005, 0), (0.026, 0), (0.026, 0.1), (0.016, 0.125), (0.007, 0.14)], M('spruz', 0xf4f4ee, 0.4), (-0.60, TOP_Y, -0.975), 20, chiuso=True)
+        bottiglia(-0.84 + i * 0.065, SU, -0.985, c, hh, 0.028)
+    tornio('spruzzetta', [(0.0005, 0), (0.026, 0), (0.026, 0.1), (0.016, 0.125), (0.007, 0.14)], M('spruz', 0xf4f4ee, 0.4), (-0.60, SU, -0.975), 20, chiuso=True)
     # beccuccio al centro del collo (v2.21: prima era spostato di 2 cm), con la punta piegata in avanti
-    cilindro('spruz_becco', 0.003, 0.05, M('spruz', 0xf4f4ee, 0.4), (-0.60, TOP_Y + 0.163, -0.975), 8)
-    cilindro('spruz_punta', 0.0028, 0.035, M('spruz', 0xf4f4ee, 0.4), (-0.60, TOP_Y + 0.186, -0.96), 8, 'z')
-    bunsen(0.80, TOP_Y, -0.96)
-    becher(0.64, TOP_Y, -0.98, 0x58c8ff, 0.5)
-    beuta(0.70, TOP_Y, -0.9, 0xffd25a, 0.35)
+    cilindro('spruz_becco', 0.003, 0.05, M('spruz', 0xf4f4ee, 0.4), (-0.60, SU + 0.163, -0.975), 8)
+    cilindro('spruz_punta', 0.0028, 0.035, M('spruz', 0xf4f4ee, 0.4), (-0.60, SU + 0.186, -0.96), 8, 'z')
+    bunsen(0.80, SU, -0.96)
+    becher(0.64, SU, -0.98, 0x58c8ff, 0.5)
+    beuta(0.70, SU, -0.9, 0xffd25a, 0.35)
     esporta('banco')
 
 # ---------------------------------------------------------------------------------------------------

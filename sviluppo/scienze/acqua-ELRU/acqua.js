@@ -22,6 +22,7 @@ import { PannelloTesto, scrittaSprite } from 'comune/pannello.js';
 import { Pulsante3D } from 'comune/menu.js';
 import { GLTFLoader } from 'comune/lib/three/jsm/loaders/GLTFLoader.js';
 import { Cursore, creaLevetta, creaBinario } from 'comune/cursore.js';
+import { BANCO } from 'comune/banco.js';
 
 /** Viste del modulo, nell'ordine dei pulsanti. */
 export const VISTE_ACQUA = ['paradosso', 'coesione', 'adesione', 'tensione', 'moneta', 'capillarita'];
@@ -176,7 +177,7 @@ export class ModuloAcqua {
   async caricaModelli() {
     this.modelli = {};
     const caricatore = new GLTFLoader();
-    await Promise.all(['insetto', 'contagocce', 'flacone', 'manopola', 'brocca', 'spugna', 'graffetta', 'moneta', 'zolletta', 'tubo', 'vaschetta'].map(async (nome) => {
+    await Promise.all(['insetto', 'contagocce', 'flacone', 'manopola', 'brocca', 'spugna', 'graffetta', 'zolletta', 'tubo', 'vaschetta'].map(async (nome) => {
       try { this.modelli[nome] = (await caricatore.loadAsync(new URL(`modelli/${nome}.glb`, import.meta.url).href)).scene; }
       catch (e) { console.warn('Modello 3D non caricato (uso il disegno semplice):', nome, e?.message || e); }
     }));
@@ -406,7 +407,9 @@ export class ModuloAcqua {
   _etichetta(testo, colore = '#ffffff', larghezza = 0.22) {
     return scrittaSprite(testo, { colore, larghezza, px: 56, w: 512, h: 112, yTesto: 58 / 112, contorno: 10 });
   }
-  _scritta(testo, pos, colore, larghezza) { const s = this._etichetta(testo, colore, larghezza * 1.35); s.position.copy(pos); this.radice.add(s); return s; }
+  // (v2.23: renderOrder 10 = le scritte si disegnano dopo vetri e oggetti trasparenti dietro di loro, che prima le coprivano;
+  //  restano nascoste dagli oggetti solidi che stanno davanti)
+  _scritta(testo, pos, colore, larghezza) { const s = this._etichetta(testo, colore, larghezza * 1.35); s.position.copy(pos); s.renderOrder = 10; this.radice.add(s); return s; }
   /** Sostituisce una scritta con un nuovo testo (stessa posizione). */
   _riscrivi(vecchia, testo, colore, larghezza) {
     const n = this._scritta(testo, vecchia.position, colore, larghezza);
@@ -446,7 +449,9 @@ export class ModuloAcqua {
     const pelo = new THREE.Mesh(new THREE.PlaneGeometry(lx * 0.93, lz * 0.9), this.matPelo.clone());
     pelo.rotation.x = -Math.PI / 2; pelo.position.copy(centro); pelo.position.y += 0.001; pelo.renderOrder = 2; this.radice.add(pelo);
     const supporto = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.04, 0.02, lz + 0.04), new THREE.MeshStandardMaterial({ color: 0x5d6b80, roughness: 0.8 }));
-    supporto.position.set(centro.x, centro.y - prof - 0.01, centro.z); this.radice.add(supporto);
+    // v2.23: il supporto sta 3 mm sotto il fondo del vetro. Prima il fondo del vetro e il piano del supporto erano sullo
+    // stesso piano e "combattevano" nel disegno: la base dell'acqua lampeggiava (Tensione e Capillarita').
+    supporto.position.set(centro.x, centro.y - prof - 0.013, centro.z); this.radice.add(supporto);
     return { centro: centro.clone(), lx, lz, prof, acqua, pelo };
   }
 
@@ -715,9 +720,9 @@ export class ModuloAcqua {
   }
 
   _creaTensione() {
-    // Blocco d'acqua in 3D (v2.22): 7 colonne x 4 righe x 3 strati, lo strato in alto e' la superficie.
-    // Cosi' una molecola interna ha vicine in tutte le direzioni (anche davanti e dietro) e la risultante si annulla davvero.
-    const x0 = -0.5, y0 = 1.09, z = -0.82, NC = 7, NR = 4, NS = 3, DY = 0.075, DZ = 0.08;
+    // Blocco d'acqua in 3D: 5 colonne x 3 righe x 3 strati (v2.23: 45 molecole; le 84 della v2.22 facevano confusione),
+    // lo strato in alto e' la superficie. Una molecola interna ha vicine in tutte le direzioni e la risultante si annulla davvero.
+    const NC = 5, NR = 3, NS = 3, DY = 0.075, DZ = 0.08, x0 = -0.42, y0 = 1.1, z = -0.82;
     const mol = [];
     for (let st = 0; st < NS; st++) for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) {
       mol.push(this._aggiungi(new THREE.Vector3(x0 + c * 0.08 + (r % 2 ? 0.04 : 0) + (st % 2 ? 0.02 : 0), y0 + r * DY, z + (st - 1) * DZ), { ampiezza: 0.003, legami: false }));
@@ -725,10 +730,10 @@ export class ModuloAcqua {
     const ySup = y0 + (NR - 1) * DY;
     const sfondo = new THREE.Mesh(new THREE.BoxGeometry(NC * 0.08 + 0.08, ySup - y0 + 0.07, NS * DZ + 0.04), new THREE.MeshBasicMaterial({ color: 0x2a6fc0, transparent: true, opacity: 0.16, depthWrite: false }));
     sfondo.position.set(x0 + (NC - 1) * 0.04 + 0.03, (ySup + y0) / 2, z); this.radice.add(sfondo);
-    this._scritta('ARIA', new THREE.Vector3(x0 + 0.26, ySup + 0.1, z), '#cfe2ff', 0.16);
+    this._scritta('ARIA', new THREE.Vector3(x0 + (NC - 1) * 0.04 + 0.03, ySup + 0.1, z), '#cfe2ff', 0.16);
     this._scritta('ACQUA', new THREE.Vector3(x0 - 0.02, y0 - 0.04, z + 0.16), '#8fd3ff', 0.16);   // davanti al blocco (che ora e' in 3D)
     const i = (st, r, c) => st * NR * NC + r * NC + c;
-    this.evidenziate = [mol[i(1, NR - 1, 3)], mol[i(1, 1, 3)]];   // strato di mezzo: una in superficie e una all'interno
+    this.evidenziate = [mol[i(1, NR - 1, 2)], mol[i(1, 1, 2)]];   // strato di mezzo: una in superficie e una all'interno
     this._aloni();
     // Vaschetta con graffetta, insetto e flacone di sapone
     const v = this._vaschetta(new THREE.Vector3(0.45, 1.12, -0.82), 0.3, 0.22, 0.07); this.vasca = v;
@@ -743,13 +748,13 @@ export class ModuloAcqua {
     this.flacone = this._oggettoPresa('flacone', new THREE.Vector3(0.18, 1.02, -0.66), REALE.flacone, () => {
       const f = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.07, 12), this.matSapone); f.position.y = 0.035; return f;
     });
-    this._scritta('sapone: prendimi', new THREE.Vector3(0.18, 1.02 + this.flacone.userData.alto + 0.04, -0.66), '#7dffc0', 0.24);
+    this.flacone.userData.scritta = this._scritta('sapone: prendimi', new THREE.Vector3(0.18, 1.02 + this.flacone.userData.alto + 0.04, -0.66), '#7dffc0', 0.24);
     this.brocca = this._oggettoPresa('brocca', new THREE.Vector3(0.8, 1.02, -0.8), REALE.brocca, () => {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 14), this.matVetro); b.position.y = 0.055; return b;
     });
     // bocca della brocca (da dove esce l'acqua): il lato del beccuccio (x minima) in cima, nelle coordinate dell'oggetto
     this.brocca.userData.bocca = new THREE.Vector3(this.brocca.userData.box.min.x * 0.85, this.brocca.userData.alto * 0.95, 0);
-    this._scritta('acqua pulita: prendimi', new THREE.Vector3(0.8, 1.02 + this.brocca.userData.alto + 0.04, -0.8), '#7dffc0', 0.3);
+    this.brocca.userData.scritta = this._scritta('acqua pulita: prendimi', new THREE.Vector3(0.8, 1.02 + this.brocca.userData.alto + 0.04, -0.8), '#7dffc0', 0.3);
   }
 
   /**
@@ -915,17 +920,18 @@ export class ModuloAcqua {
 
   _creaMoneta() {
     const c = new THREE.Vector3(0, 1.13, -0.72), R = this._m(REALE.moneta) / 2;   // moneta da 2 euro, a misura reale
-    this._supporto(c.x, (1.02 + c.y - 0.008) / 2, c.z, 0.1, c.y - 0.008 - 1.02, 0.08);   // piedistallo: la moneta sta piu' vicina agli occhi
-    const moneta = new THREE.Mesh(new THREE.CylinderGeometry(R, R, this._m(0.0022), 40), new THREE.MeshStandardMaterial({ color: 0xd9b45a, metalness: 0.7, roughness: 0.35 }));
-    moneta.position.set(c.x, c.y - 0.006, c.z); this.radice.add(moneta);
-    const mMo = this._modello('moneta');
-    const bordo = new THREE.Mesh(new THREE.TorusGeometry(R, R * 0.05, 6, 40), new THREE.MeshStandardMaterial({ color: 0xb8913a, metalness: 0.7, roughness: 0.35 }));
-    bordo.rotation.x = Math.PI / 2; bordo.position.set(c.x, c.y - 0.002, c.z); this.radice.add(bordo);
-    if (mMo) { moneta.visible = bordo.visible = false; mMo.scale.setScalar(R / 0.071); mMo.position.set(c.x, c.y - 0.004 * R / 0.071, c.z); this.radice.add(mMo); }
+    const H = this._m(0.0022);   // spessore vero: 2,2 mm
+    this._supporto(c.x, (1.02 + c.y - H) / 2, c.z, 0.1, c.y - H - 1.02, 0.08);   // piedistallo: la moneta sta piu' vicina agli occhi
+    // v2.23 (richiesta di Riccardo): moneta da 2 euro vera, bimetallica (anello argentato e cuore dorato), con la faccia
+    // comune: il "2", la scritta EURO e le 12 stelle sull'anello. Faccia superiore disegnata su una texture (vedi _facciaEuro).
+    const lato = new THREE.MeshStandardMaterial({ color: 0xc4c8cc, metalness: 0.75, roughness: 0.35, map: this._zigrinatura() });
+    const faccia = new THREE.MeshStandardMaterial({ map: this._facciaEuro(), metalness: 0.55, roughness: 0.38 });
+    const moneta = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 48), [lato, faccia, faccia]);
+    moneta.position.set(c.x, c.y - H / 2, c.z); this.radice.add(moneta);
     const cupola = new THREE.Mesh(this.geoCupola, new THREE.MeshStandardMaterial({ color: 0x5aaeff, transparent: true, opacity: 0.6, roughness: 0.05 }));
     cupola.position.copy(c); cupola.scale.set(R * 0.98, 0.0005, R * 0.98); cupola.visible = false; this.radice.add(cupola);
     const pozza = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshStandardMaterial({ color: 0x5aaeff, transparent: true, opacity: 0.5, depthWrite: false }));
-    pozza.rotation.x = -Math.PI / 2; pozza.position.set(c.x, c.y - 0.0095, c.z); pozza.scale.setScalar(0.001); pozza.visible = false; this.radice.add(pozza);
+    pozza.rotation.x = -Math.PI / 2; pozza.position.set(c.x, c.y - H + 0.0004, c.z); pozza.scale.setScalar(0.001); pozza.visible = false; this.radice.add(pozza);
     // Quante gocce ci stanno: un po' diverso a ogni prova (dipende da moneta e gocce)
     this.mon = { c, R, kR: R / 0.07, n: 0, cap: 22 + Math.floor(Math.random() * 9), cupola, pozza, traboccata: false, sopraBordo: false, ultimaGoccia: 0, pozzaR: 0 };
     this.mon.et = this._scritta('Gocce: 0', new THREE.Vector3(c.x, c.y + 0.2, c.z), '#ffffff', 0.24);
@@ -966,13 +972,50 @@ export class ModuloAcqua {
     if (o === this.flacone) this._spruzzaSapone();
   }
 
+  /**
+   * Faccia comune della moneta da 2 euro (texture 512x512, disegnata una volta sola): anello esterno argentato con le 12
+   * stelle, cuore dorato (18,75 mm su 25,75) con un "2" grande, la scritta EURO e le linee dell'Europa stilizzate.
+   */
+  _facciaEuro() {
+    if (this._texEuro) return this._texEuro;
+    const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d'), c = N / 2, R = N / 2, Ri = R * 18.75 / 25.75;
+    const sfuma = (r, a, b) => { const gr = g.createRadialGradient(c - r * 0.3, c - r * 0.3, r * 0.1, c, c, r); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr; };
+    g.fillStyle = sfuma(R, '#eef0f2', '#9ea4aa'); g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();           // anello (cupronichel)
+    g.strokeStyle = '#7e858c'; g.lineWidth = 6; g.beginPath(); g.arc(c, c, R - 5, 0, 7); g.stroke();     // bordo rialzato
+    g.fillStyle = sfuma(Ri, '#f6dc8c', '#b98d32'); g.beginPath(); g.arc(c, c, Ri, 0, 7); g.fill();       // cuore (ottone al nichel)
+    g.strokeStyle = '#8a6a26'; g.lineWidth = 4; g.stroke();
+    const stella = (x, y, r) => { g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.42 : r; g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); g.fill(); };
+    g.fillStyle = '#6f767d';
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, rm = (R + Ri) / 2; stella(c + rm * Math.cos(a), c + rm * Math.sin(a), 15); }
+    // Righe parallele (a destra) e sagoma stilizzata dell'Europa, poi il "2" e EURO, in rilievo scuro come i segni del conio
+    g.strokeStyle = 'rgba(120,88,30,0.75)'; g.lineWidth = 3;
+    for (let k = -5; k <= 5; k++) { g.beginPath(); g.moveTo(c + 40 + k * 10, c - Ri * 0.85); g.lineTo(c + 110 + k * 10, c + Ri * 0.85); g.stroke(); }
+    g.fillStyle = 'rgba(150,112,40,0.9)';
+    g.beginPath(); g.ellipse(c + 70, c - 45, 48, 32, -0.4, 0, 7); g.fill(); g.beginPath(); g.ellipse(c + 105, c + 10, 26, 40, 0.3, 0, 7); g.fill();
+    g.fillStyle = '#5e4515'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 210px sans-serif'; g.fillText('2', c - 55, c - 10);
+    g.font = 'bold 50px sans-serif'; g.fillText('EURO', c - 20, c + 118);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return (this._texEuro = t);
+  }
+
+  /** Bordo della moneta: zigrinatura fine (righe verticali alternate), texture piccola. */
+  _zigrinatura() {
+    if (this._texZig) return this._texZig;
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 8; const g = cv.getContext('2d');
+    for (let x = 0; x < 256; x += 4) { g.fillStyle = (x / 4) % 2 ? '#8d939a' : '#e3e6e9'; g.fillRect(x, 0, 4, 8); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return (this._texZig = t);
+  }
+
   /** Una goccia dal contagocce sulla moneta. */
   _gocciaMoneta(da) {
     const m = this.mon; if (!m) return;
     this.suoni?.suono('goccia');
     if (this.contagocce?.userData.tenuto) this.vibra?.(this.contagocce, 0.15, 20);
     const sopra = Math.hypot(da.x - m.c.x, da.z - m.c.z) < m.R;
-    const fondo = sopra && !m.traboccata ? m.c.y + m.cupola.scale.y : m.c.y - 0.009;
+    const fondo = sopra && !m.traboccata ? m.c.y + m.cupola.scale.y : m.c.y - this._m(0.0022) + 0.0004;
     this._lanciaGoccia(da, this.matGoccia, fondo, () => this._arrivaGoccia(sopra));
   }
 
@@ -1121,7 +1164,8 @@ export class ModuloAcqua {
       const t = this.tuboProvetta; t.vuoto = false; t.versando = false;
       if (t.livello < t.pieno - 0.001) { this._livelloTubo(t, t.pieno); this.suoni?.suono('goccia'); }
     }
-    if (o === this.contagocce || o === this.provetta || o === this.spugna || o === this.flacone || o === this.brocca) { o.userData.tenuto = false; this._torna(o); }
+    if (o === this.flacone || o === this.brocca) { o.userData.tenuto = false; this._appoggia(o); return; }   // v2.23: restano dove li lasci
+    if (o === this.contagocce || o === this.provetta || o === this.spugna) { o.userData.tenuto = false; this._torna(o); }
     if (this.assorbenti?.includes(o) && !this._immerso(o)) this._torna(o);
   }
 
@@ -1130,6 +1174,24 @@ export class ModuloAcqua {
 
   /** Riporta un oggetto al suo posto di partenza, dritto. */
   _torna(o) { o.position.copy(o.userData.inizio); o.quaternion.identity(); }
+
+  /**
+   * Appoggia un oggetto sul banco dove lo si lascia (v2.23, richiesta di Riccardo: flacone e brocca non tornano all'inizio).
+   * Resta dritto (conserva solo la rotazione attorno alla verticale) con la base sul piano. Se lo si lascia fuori dal banco
+   * o sopra la vaschetta torna al suo posto. La scritta "prendimi" lo segue.
+   */
+  _appoggia(o) {
+    const w = o.getWorldPosition(new THREE.Vector3()), p = this._pos(o);
+    const fuori = Math.abs(w.x) > BANCO.xMax - 0.05 || w.z < BANCO.zFondo + 0.04 || w.z > BANCO.zFronte - 0.04;
+    if (fuori || this._dentroVasca(p, -0.04)) this._torna(o);
+    else {
+      const e = new THREE.Euler().setFromQuaternion(o.quaternion, 'YXZ');
+      o.quaternion.setFromEuler(new THREE.Euler(0, e.y, 0, 'YXZ'));
+      o.position.set(o.position.x, Y_PIANO, o.position.z);
+    }
+    const sc = o.userData.scritta;
+    if (sc) sc.position.set(o.position.x, o.position.y + o.userData.alto + 0.04, o.position.z);
+  }
 
   _dentroVasca(p, margine = 0) {
     const v = this.vasca; return v && Math.abs(p.x - v.centro.x) < v.lx / 2 - margine && Math.abs(p.z - v.centro.z) < v.lz / 2 - margine;

@@ -91,3 +91,10 @@ Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata
 - Acqua: nuvole di 19 molecole in 3D nel Paradosso (`_nuvola`, reticolo a facce centrate, passo 0,095), Tensione con blocco 7x4x3 e 16 frecce, legenda dell'Adesione sopra il banco, vaschetta: acqua piu' stretta del vetro e ordine di disegno fisso (niente sfarfallio).
 - Proporzioni verificate: stanza 7x8 m alta 3,2 m, bancone in fondo 94 cm (da laboratorio, in piedi), banco 76 cm (seduti), sedia 46 cm, occhi da seduti a 1,20 m dal pavimento.
 - `comune/lib/three/jsm/webxr/XRControllerModelFactory.js`: piccola correzione (controller scollegato durante il caricamento del modello).
+
+## Terzo giro dopo la prova sul Pico 4 (2026-12-07, v2.23, ramo `correzioni-pico-3`)
+- Comandi della seduta (`comandiSedia` in `piattaforma.js`): a destra della sedia, in basso, ▲▼ sedia (la stessa regolazione "Sedia" delle Impostazioni) e ▲▼ posto avanti/indietro (impostazione `posto`, da -30 a +8 cm: il bordo del banco resta almeno 12 cm davanti agli occhi). La sedia si sposta col posto; Ricentra lo conserva (`opzioniRicentra.avanti`).
+- Attrezzi dei cassetti prendibili (`raggruppaAttrezzi` e `preparaCassetti` in `comune/banco.js`): lente, provette, pinzette, pipetta, spatola, termometro, guanti, carta; il nome compare quando lo si tiene; lasciato sul banco resta li', sopra il suo cassetto torna a posto, fuori dal banco torna nel cassetto.
+- Acqua: flacone e brocca restano dove si lasciano (`_appoggia`); Tensione con 45 molecole (5x3x3); moneta da 2 euro bimetallica disegnata in codice (`_facciaEuro`, faccia comune); vaschetta: supporto 3 mm sotto il fondo del vetro (il fondo lampeggiava); scritte con renderOrder 10.
+- Banco (Blender): oggetti decorativi 1,5 mm sopra il piano e bottiglie opache (lampeggiavano e coprivano le scritte).
+- Mani nude: l'app le gestisce gia' (`comune/mani-presa.js`); sul Pico 4 di Riccardo il browser non le passa alla pagina. Mai provato sul Pico 4.

@@ -106,3 +106,9 @@ git clone https://github.com/Redricck/webxr && cd webxr && git checkout ottimizz
 cd strumenti/test-xr && npm install && npm test && node prova-prestazioni.cjs
 ```
 Poi leggere questo file e passare alla tappa successiva solo con l'ok di Riccardo.
+
+
+## v2.23 (2026-12-07, ramo `correzioni-pico-3`): terzo giro dopo la prova sul Pico 4
+Comandi della seduta accanto alla sedia (sedia su/giu', posto avanti/indietro con limite), attrezzi dei cassetti prendibili,
+flacone e brocca che restano dove si lasciano, Tensione con 45 molecole, moneta da 2 euro vera, lampeggi corretti (vaschetta,
+bottiglie del banco), scritte non piu' coperte dalle bottiglie. Test: prova-xr 33/0, prova-leva, prova-mani, prova-cache, prova-banco (nuovi controlli).

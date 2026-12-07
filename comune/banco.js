@@ -16,6 +16,7 @@
 // se non si caricano restano il banco e la sedia disegnati in codice qui sotto.
 import * as THREE from 'three';
 import { unisciStatici } from './unisci.js';
+import { scrittaSprite } from './pannello.js';
 
 /** Occhi virtuali (m) quando si e' seduti: come in `altezzaFissa` della piattaforma. */
 export const OCCHI_SEDUTO = 1.8;
@@ -96,10 +97,53 @@ export async function caricaBanco(loaderGLTF, url) {
     // (il gruppo va messo nel cassetto PRIMA di spostarci le parti: attach conserva la posizione nel mondo)
     const interno = new THREE.Group(); interno.name = 'interno'; c.add(interno); c.updateWorldMatrix(true, true);
     for (const o of [...c.children]) if (o !== interno && !/^(frontale|maniglia)/.test(o.name)) interno.attach(o);
-    unisciStatici(interno); unisciStatici(c, { escludi: (m) => m.parent === interno });
+    raggruppaAttrezzi(interno);   // v2.23: gli attrezzi si possono prendere: ognuno e' un gruppo a parte
+    const inAttrezzo = (m) => { for (let x = m; x && x !== interno; x = x.parent) if (x.userData.attrezzo) return true; return false; };
+    unisciStatici(interno, { escludi: inAttrezzo }); unisciStatici(c, { escludi: (m) => m.parent === interno || inAttrezzo(m) });
     interno.visible = false;
   }
   return g;
+}
+
+/** Attrezzi dei cassetti (nomi delle parti in laboratorio_blender.py) -> nome da mostrare quando lo si tiene in mano. */
+const ATTREZZI = [
+  [/^lente_/, 'lente d\'ingrandimento'], [/^spatola/, 'spatola'], [/^termometro/, 'termometro'], [/^pinzetta/, 'pinzette'],
+  [/^(pipetta|pompetta)/, 'pipetta con pompetta'], [/^(provetta_coricata|liquido_coricato)/, 'provetta'],
+  [/^guanti/, 'guanti in nitrile'], [/^carta/, 'rotolo di carta'],
+];
+
+/**
+ * Raggruppa le parti di ogni attrezzo in un gruppo con l'origine al centro (si prende tutto insieme): parti dello stesso
+ * tipo che si toccano (meno di 1,2 cm) sono lo stesso attrezzo (la lente ha anello, vetro e manico; le due provette restano due).
+ * Ogni gruppo ha una presa invisibile un po' piu' grande (almeno 6 cm), cosi' anche la spatola sottile si prende bene.
+ */
+function raggruppaAttrezzi(interno) {
+  interno.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(interno.matrixWorld).invert();
+  const parti = [];
+  for (const o of [...interno.children]) {
+    const t = ATTREZZI.find(([re]) => re.test(o.name)); if (!t || !o.isMesh) continue;
+    o.geometry.computeBoundingBox();
+    const box = o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    parti.push({ o, nome: t[1], box, gruppo: null });
+  }
+  const gruppi = [];
+  for (const p of parti) {
+    let g = gruppi.find((x) => x.nome === p.nome && x.parti.some((q) => q.box.clone().expandByScalar(0.006).intersectsBox(p.box.clone().expandByScalar(0.006))));
+    if (!g) { g = { nome: p.nome, parti: [] }; gruppi.push(g); }
+    g.parti.push(p);
+  }
+  for (const g of gruppi) {
+    const box = new THREE.Box3(); for (const p of g.parti) box.union(p.box);
+    const a = new THREE.Group(); a.name = 'attrezzo'; a.userData.attrezzo = g.nome;
+    box.getCenter(a.position); interno.add(a); a.updateMatrixWorld(true);
+    for (const p of g.parti) a.attach(p.o);
+    unisciStatici(a);
+    const d = box.getSize(new THREE.Vector3());
+    const presa = new THREE.Mesh(new THREE.BoxGeometry(Math.max(d.x, 0.06), Math.max(d.y, 0.05), Math.max(d.z, 0.06)), new THREE.MeshBasicMaterial({ visible: false }));
+    presa.name = 'presa'; a.add(presa);
+    a.userData.sotto = d.y / 2;   // dall'origine al punto piu' basso (posato com'e' nel cassetto)
+  }
 }
 
 /** Quanto scorre un cassetto aperto (m) e velocita' dell'animazione (1/s). */
@@ -121,9 +165,44 @@ export function preparaCassetti(banco, suono = () => {}) {
     presa.userData.nessunSuono = true;
     presa.userData.azione = () => { c.aperto = !c.aperto; suono(c.aperto ? 'apri' : 'chiudi'); };
     lista.push(c); c.presa = presa;
+    // attrezzi di questo cassetto: si ricorda dove stanno (per rimetterli a posto)
+    c.attrezzi = [];
+    c.interno?.traverse((a) => { if (a.userData.attrezzo) { a.userData.cassetto = c; a.userData.casa = { p: a.position.clone(), q: a.quaternion.clone() }; c.attrezzi.push(a); } });
   });
+  const attrezzi = lista.flatMap((c) => c.attrezzi);
+  const visibile = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+  const aCasa = (a) => { const c = a.userData.cassetto; c.interno.add(a); a.position.copy(a.userData.casa.p); a.quaternion.copy(a.userData.casa.q); };
+  const _w = new THREE.Vector3(), _l = new THREE.Vector3();
   return {
     premibili: lista.map((c) => c.presa),
+    /** Attrezzi che si possono prendere adesso: quelli nei cassetti aperti e quelli lasciati sul banco. */
+    attrezzi: () => attrezzi.filter((a) => (a.parent === a.userData.cassetto.interno ? a.userData.cassetto.t > 0.6 : true) && visibile(a.parent)),
+    possiede: (o) => attrezzi.includes(o),
+    /** Preso in mano: compare il suo nome. */
+    afferra(a) {
+      a.userData.tenuto = true;
+      if (!a.userData.etichetta) { const e = scrittaSprite(a.userData.attrezzo, { colore: '#7dffc0', larghezza: 0.16 }); e.raycast = () => {}; e.position.y = 0.07; a.add(e); a.userData.etichetta = e; }
+      a.userData.etichetta.visible = true;
+    },
+    /**
+     * Lasciato: sopra il suo cassetto (aperto) torna al suo posto; sul piano del banco resta li', posato com'era nel cassetto
+     * (girato solo attorno alla verticale); fuori dal banco torna nel cassetto.
+     */
+    rilascia(a) {
+      a.userData.tenuto = false; if (a.userData.etichetta) a.userData.etichetta.visible = false;
+      const c = a.userData.cassetto;
+      a.getWorldPosition(_w);
+      c.interno.updateWorldMatrix(true, false); _l.copy(_w); c.interno.worldToLocal(_l);
+      const sopraCassetto = c.t > 0.3 && Math.abs(_l.x) < 0.2 && _l.z > -0.45 && _l.z < 0.05 && _l.y < 0.25;
+      const sulBanco = Math.abs(_w.x) < BANCO.xMax - 0.02 && _w.z > BANCO.zFondo + 0.02 && _w.z < BANCO.zFronte - 0.02 && _w.y > BANCO.y - 0.05;
+      if (sopraCassetto || !sulBanco) { aCasa(a); return; }
+      banco.attach(a);
+      const e = new THREE.Euler().setFromQuaternion(a.quaternion, 'YXZ');
+      a.quaternion.copy(a.userData.casa.q).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.y));
+      _w.y = BANCO.y + a.userData.sotto + 0.001; a.position.copy(banco.worldToLocal(_w));
+    },
+    /** Rimette tutti gli attrezzi nei cassetti (quando si lascia il banco). */
+    riordina() { for (const a of attrezzi) if (!a.userData.tenuto) aCasa(a); },
     aggiorna(dt) {
       for (const c of lista) {
         const fine = c.aperto ? 1 : 0;
