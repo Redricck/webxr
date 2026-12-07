@@ -98,3 +98,11 @@ Versione in stile software "1.N" (`VERSIONE` in `scienze-vr/main.js`, aggiornata
 - Acqua: flacone e brocca restano dove si lasciano (`_appoggia`); Tensione con 45 molecole (5x3x3); moneta da 2 euro bimetallica disegnata in codice (`_facciaEuro`, faccia comune); vaschetta: supporto 3 mm sotto il fondo del vetro (il fondo lampeggiava); scritte con renderOrder 10.
 - Banco (Blender): oggetti decorativi 1,5 mm sopra il piano e bottiglie opache (lampeggiavano e coprivano le scritte).
 - Mani nude: l'app le gestisce gia' (`comune/mani-presa.js`); sul Pico 4 di Riccardo il browser non le passa alla pagina. Mai provato sul Pico 4.
+
+## Mani con Wolvic (2026-12-07, v2.24, ramo `mani-wolvic`)
+- Prova di Riccardo: il Pico Browser non passa le mani; Wolvic (Pico Store) si', ma come "controller" senza articolazioni (pannello: "Mani viste 0, controller 2") e solo con i controller spenti (comportamento del sistema Pico).
+- `manoSenzaGiunti(src, modo)` in `comune/mani.js`: mano senza giunti = profilo con "hand", oppure qualunque input senza giunti con "Input: solo mani". Per queste si disegna una mano stilizzata (`creaManoSemplice`, indice e pollice si chiudono col pizzico) al posto del controller, e gli oggetti presi si attaccano all'impugnatura (grip = palmo, `_ancora` in `controller.js`): cosi' ruotano col polso.
+- Pannello Impostazioni: mani con dita / senza / controller, browser, hand tracking concesso, primo profilo di ogni input.
+- Menu principale: maniglia "pizzica qui per spostare il menu" sopra il titoletto (in `grandi`: presa come blocco).
+- Impostazione "Nitidezza" (normale/alta: framebuffer 1,35 e niente foveation), applicata all'ingresso in VR (asterisco se cambiata dentro).
+- Wolvic: pizzico pollice+medio = "Indietro" del browser (esce dalla VR): non si puo' bloccare dalla pagina. Mai provato sul Pico 4.

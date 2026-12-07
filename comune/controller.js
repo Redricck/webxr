@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { ricentraVista, posizioneGiunto } from './xr-supporto.js';
 import { PresaMani } from './mani-presa.js';
+import { manoSenzaGiunti } from './mani.js';
 
 /** Risale dal mesh colpito fino all'oggetto "afferrabile" registrato. */
 function radiceAfferrabile(oggetto, lista) {
@@ -65,6 +66,7 @@ export class GestoreControllerXR {
     for (let i = 0; i < 2; i++) {
       const c = renderer.xr.getController(i);
       c.userData = { tenuto: null, blocco: null, sorgente: null, premuti: new Set(), linea: null, punta: null, tastoPrima: false };
+      c.userData.grip = renderer.xr.getControllerGrip(i);   // impugnatura (con le mani senza giunti: il palmo)
       // Raggio visibile: linea sottile davanti al controller + puntino all'estremita'.
       const linea = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -this.distanzaRaggio)]),
@@ -96,7 +98,13 @@ export class GestoreControllerXR {
   }
 
   /** A cosa si attaccano gli oggetti afferrati: il controller stesso, oppure (mani) l'ancora sul punto di pizzico. */
-  _ancora(c) { return c.userData.sorgente?.hand ? c.userData.ancora : c; }
+  _ancora(c) {
+    if (c.userData.sorgente?.hand) return c.userData.ancora;
+    // v2.24: mano senza giunti (es. Wolvic): il raggio della mano gira poco col polso, l'impugnatura (grip) segue il palmo:
+    // gli oggetti presi si attaccano li', cosi' ruotando la mano ruotano anche loro (come col controller)
+    if (manoSenzaGiunti(c.userData.sorgente, this.modoInput) && c.userData.grip?.visible) return c.userData.grip;
+    return c;
+  }
 
   /** True se `p` e' un controller o un'ancora di mano: gli oggetti figli di `p` sono "in mano". */
   _inMano(p) { return !!p && (this.controller.includes(p) || this.mani.ancore.includes(p)); }

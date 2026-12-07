@@ -146,6 +146,15 @@ const controlla = (nome, ok, dett = '') => { if (!ok) errori++; console.log(`${o
   controlla('avanti fino al limite (bordo del banco 12 cm davanti agli occhi)', Math.abs(sed.max - 0.08) < 1e-6 && Math.abs(sed.dopo - 0.04) < 1e-6);
   controlla('sedia su di 5 cm', Math.abs(sed.sedia - 0.05) < 1e-6);
 
+  // v2.24: mani senza giunti (Wolvic): riconosciute dal profilo o con "Input: solo mani"; maniglia del menu
+  const ms = await page.evaluate(async () => {
+    const { manoSenzaGiunti: f } = await import('/comune/mani.js');
+    return [f({ profiles: ['generic-hand-select'] }), f({ profiles: ['pico-4'] }), f({ profiles: ['pico-4'] }, 'mani'), f({ profiles: ['generic-hand'], hand: {} }), f({ profiles: ['generic-hand'] }, 'controller')];
+  });
+  controlla('mano senza giunti riconosciuta (profilo "hand" o Input: solo mani), controller no', JSON.stringify(ms) === '[true,false,true,false,false]', JSON.stringify(ms));
+  const mg = await page.evaluate(() => { const P = window.__piattaforma; return P.controller.grandi().includes(P.maniglia.mesh) && P.maniglia.mesh.parent === P.gruppoMenu; });
+  controlla('menu: maniglia per spostarlo (presa come blocco, non e\' un pulsante)', mg);
+
   controlla('nessun errore nella pagina', problemi.length === 0, problemi.slice(0, 2).join(' | '));
   console.log(errori ? `\nErrori: ${errori}` : '\nTutto ok');
   await browser.close(); server.close(); process.exit(errori ? 1 : 0);

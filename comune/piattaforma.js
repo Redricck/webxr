@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { rilevaSupportoXR, creaPulsanteXR, spostaVerticale } from './xr-supporto.js';
 import { GestoreControllerXR, ControlliDesktop } from './controller.js';
 import { PannelloTesto } from './pannello.js';
-import { creaVisualiInput } from './mani.js';
+import { creaVisualiInput, manoSenzaGiunti } from './mani.js';
 import { Audio } from './audio.js';
 import { Impostazioni } from './impostazioni.js';
 import { Pulsante3D, premi } from './menu.js';
@@ -155,6 +155,11 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   rigaInfoMenu.imposta([{ testo: RIGA_INFO, dimensione: 30, colore: '#9ecbff' }]);
   rigaInfoMenu.mesh.position.copy(locale(0, Y_NAV - 0.12, -1.0)); gruppoMenu.add(rigaInfoMenu.mesh);
   document.getElementById('info') && (document.getElementById('info').textContent = RIGA_INFO);
+  // Maniglia per spostare il menu (v2.24, richiesta di Riccardo): con le mani il pizzico sui pulsanti li preme; per spostare
+  // il menu si pizzica (o si prende col grilletto) questa barra, che non e' un pulsante: il controller la tratta come un blocco
+  const maniglia = new PannelloTesto(0.62, 0.075, 768);
+  maniglia.imposta([{ testo: '✥  pizzica qui per spostare il menu  ✥', dimensione: 38, colore: '#cfe2ff' }]);
+  maniglia.mesh.position.copy(locale(0, 1.67, -1.0)); gruppoMenu.add(maniglia.mesh);   // sopra il titoletto: sempre in vista, anche col banco davanti
 
   // Dove siamo: { materia: null } = pagina di partenza (scelta della materia); { materia: 'scienze' } = esperienze di quella materia
   const posMenu = { materia: null, pagina: 0 };
@@ -256,7 +261,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   // =====================================================================================
   // Le impostazioni sono comuni a tutte le lezioni. Alla prima apertura si copiano quelle gia' scelte in scienze-vr.
   try { if (!localStorage.getItem('webxr-impostazioni') && localStorage.getItem('scienze-vr-impostazioni')) localStorage.setItem('webxr-impostazioni', localStorage.getItem('scienze-vr-impostazioni')); } catch (e) { /* ok */ }
-  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0, sedia: 0, posto: 0 });
+  const imp = new Impostazioni('webxr-impostazioni', { audio: true, volMusica: 0.6, volEffetti: 0.8, seduto: true, distanza: 'normale', input: 'auto', alza: 0, sedia: 0, posto: 0, nitidezza: 'normale' });
   let alBanco = false;   // true durante una lezione al banco (ctx.banco): si sta sempre seduti e l'altezza si regola con la sedia
   const DISTANZE = { vicino: 0.5, normale: 0, lontano: -0.3 };
   const gruppoImp = new THREE.Group(); scena.add(gruppoImp); gruppoImp.visible = false;
@@ -276,13 +281,14 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     bImp.musica.imposta('disattivo', 'Musica ' + pc(imp.get('volMusica')));
     bImp.effetti.imposta('disattivo', 'Effetti ' + pc(imp.get('volEffetti')));
     bImp.posizione.imposta(alBanco ? 'disattivo' : 'normale', alBanco ? 'Seduto al banco' : imp.get('seduto') ? 'Posizione: seduto' : 'Posizione: in piedi');
-    bImp.distanza.imposta(alBanco ? 'disattivo' : 'normale', 'Distanza: ' + (alBanco ? 'banco' : imp.get('distanza')));
+    bImp.distanza.imposta(alBanco ? 'disattivo' : 'normale', alBanco ? 'Dist.: banco' : 'Dist.: ' + imp.get('distanza'));
+    bImp.nitidezza.imposta('normale', 'Nitid.: ' + imp.get('nitidezza') + (bImp.nitidezzaSubito === false ? '*' : ''));
     const modo = imp.get('input');
     bImp.mani.imposta(modo === 'auto' ? 'normale' : 'selezionato', 'Input: ' + { auto: 'auto', mani: 'solo mani', controller: 'solo controller' }[modo]);
     const cm = Math.round((alBanco ? imp.get('sedia') : imp.get('alza')) * 100);
     bImp.alza.imposta('disattivo', (alBanco ? 'Sedia ' : 'Altezza ') + (cm > 0 ? '+' : '') + cm + ' cm');
     audio.impostaAttivo(on); audio.impostaVolumi(imp.get('volMusica'), imp.get('volEffetti'));
-    controller.modoInput = modo; visuali.visibili = modo !== 'controller';
+    controller.modoInput = modo; visuali.visibili = modo !== 'controller'; visuali.modoInput = modo;
     // Seduto: occhi "virtuali" a 1,8 m, cosi' i contenuti stanno poco sotto lo sguardo. In piedi: altezza reale.
     // Al banco si e' sempre seduti, alla distanza del banco, e l'altezza la decide la sedia (non l'altezza generale dell'app).
     const seduto = alBanco || imp.get('seduto');
@@ -317,7 +323,17 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     const v = Math.round((imp.get('alza') + d) * 100) / 100; if (Math.abs(v) > 0.5) return; imp.imposta('alza', v); aggiornaImp(); spostaVerticale(renderer, d); audio.suono('tick');
   };
   pressImp('▼', 0.1, -0.2, 4, () => cambiaAlza(-0.05)); bImp.alza = pressImp('Altezza', 0.3, 0, 4, () => {}); pressImp('▲', 0.1, 0.2, 4, () => cambiaAlza(0.05));
-  bImp.distanza = pressImp('Distanza', 0.5, 0, 5, () => { const o = Object.keys(DISTANZE); imp.imposta('distanza', o[(o.indexOf(imp.get('distanza')) + 1) % o.length]); aggiornaImp(); });
+  // Nitidezza (v2.24): "alta" disegna l'immagine a risoluzione piu' alta (testi meno sgranati, es. in Wolvic) e senza
+  // foveation; costa di piu' al visore. Il browser la cambia solo all'ingresso in VR: se si e' gia' dentro vale dal prossimo.
+  const applicaNitidezza = () => {
+    if (renderer.xr.isPresenting) return false;
+    const alta = imp.get('nitidezza') === 'alta';
+    renderer.xr.setFramebufferScaleFactor(alta ? 1.35 : FATTORE_VR); renderer.xr.setFoveation(alta ? 0 : FOVEATION); return true;
+  };
+  applicaNitidezza();
+  renderer.xr.addEventListener('sessionend', () => { bImp.nitidezzaSubito = applicaNitidezza(); aggiornaImp(); });
+  bImp.nitidezza = pressImp('Nitidezza', 0.24, 0.13, 5, () => { imp.imposta('nitidezza', imp.get('nitidezza') === 'alta' ? 'normale' : 'alta'); bImp.nitidezzaSubito = applicaNitidezza(); aggiornaImp(); audio.suono('tick'); });
+  bImp.distanza = pressImp('Distanza', 0.24, -0.13, 5, () => { const o = Object.keys(DISTANZE); imp.imposta('distanza', o[(o.indexOf(imp.get('distanza')) + 1) % o.length]); aggiornaImp(); });
   bImp.mani = pressImp('Input', 0.5, 0, 6, () => { const o = ['auto', 'mani', 'controller']; imp.imposta('input', o[(o.indexOf(imp.get('input')) + 1) % 3]); aggiornaImp(); });
   pressImp('Ricentra', 0.18, -0.2, 7, () => controller.richiediRicentra());
   pressImp('Info', 0.18, 0, 7, () => { aggiornaInfo(); pannelloInfo.mesh.visible = !pannelloInfo.mesh.visible; });
@@ -632,7 +648,7 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   const visuali = creaVisualiInput(renderer, scena);     // modelli dei controller / mani in VR
   const controller = new GestoreControllerXR(renderer, scena, afferrabili, {
     onAfferra: alAfferra, onRilascia: alRilascio, onUsa: alUsa, premibili, onPremi: alPremi,
-    grandi: () => [...(inter().schede || []), ...(inter().grandi?.() || []), titolo.mesh, sfondoImp], blocco: bloccoDi,
+    grandi: () => [...(inter().schede || []), ...(inter().grandi?.() || []), titolo.mesh, sfondoImp, maniglia.mesh], blocco: bloccoDi,
     onRicentra: riportaOggetti,
   });
   aggiornaImp();   // applica le impostazioni salvate
@@ -659,13 +675,17 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
     else {
       const concesso = sess.enabledFeatures ? sess.enabledFeatures.includes('hand-tracking') : null;
       const src = [...sess.inputSources];
-      const nMani = src.filter((i) => i.hand).length, nCtrl = src.length - nMani;
-      righe = [[`Mani viste: ${nMani}  Controller: ${nCtrl}`, nMani ? '#7dff9b' : '#ffd37d'],
-        [concesso === false ? 'Hand tracking NON concesso' : 'Hand tracking: concesso', concesso === false ? '#ff8080' : '#ffffff'],
-        [nMani ? 'Pizzica indice+pollice' : 'Mostra le mani al visore', '#ffffff'], [`v${versione}`, '#9ecbff']];
+      // v2.24: tre tipi di input: mani con le articolazioni, mani senza articolazioni (es. Wolvic) e controller
+      const nMani = src.filter((i) => i.hand).length, nSemplici = src.filter((i) => manoSenzaGiunti(i, imp.get('input'))).length;
+      const nCtrl = src.length - nMani - nSemplici;
+      const profili = [...new Set(src.map((i) => (i.profiles || [])[0] || '?'))].join(', ').slice(0, 40) || 'nessun input';
+      const browser = /Wolvic/i.test(navigator.userAgent) ? 'Wolvic' : /Pico/i.test(navigator.userAgent) ? 'Pico Browser' : /OculusBrowser/i.test(navigator.userAgent) ? 'Meta Browser' : 'browser';
+      righe = [[`Mani: ${nMani} con dita, ${nSemplici} senza · Controller: ${nCtrl}`, nMani + nSemplici ? '#7dff9b' : '#ffd37d'],
+        [`${browser} · hand tracking ${concesso === false ? 'NON concesso' : concesso ? 'concesso' : '?'}`, concesso === false ? '#ff8080' : '#ffffff'],
+        [`Profili: ${profili}`, '#cfe2ff'], [`v${versione}`, '#9ecbff']];
     }
     const testo = righe.map((r) => r[0]).join('|');
-    if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 40, colore: c }))); }
+    if (testo !== ultimoStatoMani) { ultimoStatoMani = testo; statoMani.imposta(righe.map(([t, c]) => ({ testo: t, dimensione: 34, colore: c }))); }
   }
 
   // Tempi medi per fotogramma (ms, media mobile): logica JS e invio del disegno. Servono a strumenti/test-xr/prova-prestazioni.cjs.
@@ -706,5 +726,5 @@ export async function avviaPiattaforma({ versione, area = 'lezioni' }) {
   }
 
   // Per i test automatici da console / script (non serve all'utente).
-  window.__piattaforma = { THREE, renderer, vistaDesktop, tempi, istanze, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, comandiSedia, imp, get cassetti() { return cassetti; }, controller, get lezioneAttiva() { return lezioneAttiva; } };
+  window.__piattaforma = { THREE, renderer, vistaDesktop, maniglia, visuali, tempi, istanze, menuPolso, scena, camera, lezioni, avviaLezione, tornaAlMenu, riportaOggetti, apriImpostazioni, gruppoImp, gruppoMenu, comandiSedia, imp, get cassetti() { return cassetti; }, controller, get lezioneAttiva() { return lezioneAttiva; } };
 }

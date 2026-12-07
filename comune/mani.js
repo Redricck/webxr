@@ -5,6 +5,39 @@
 import * as THREE from 'three';
 import { XRControllerModelFactory } from './lib/three/jsm/webxr/XRControllerModelFactory.js';
 
+/**
+ * Mano "senza giunti" (v2.24): alcuni browser (es. Wolvic sul Pico 4) seguono le mani ma le passano alla pagina come se
+ * fossero controller (posizione, raggio e pizzico = grilletto), senza le articolazioni. La si riconosce dal profilo
+ * (un nome con "hand") oppure, con l'impostazione "Input: solo mani", da ogni input senza giunti.
+ */
+export function manoSenzaGiunti(src, modo = 'auto') {
+  if (!src || src.hand || modo === 'controller') return false;
+  return (src.profiles || []).some((p) => /hand/i.test(p)) || modo === 'mani';
+}
+
+/**
+ * Mano stilizzata per le mani senza giunti: palmo e cinque dita (cilindri), le dita verso -z dell'impugnatura.
+ * Con il pizzico (grilletto) indice e pollice si avvicinano. `sinistra` la specchia.
+ */
+function creaManoSemplice(sinistra) {
+  const g = new THREE.Group();
+  const pelle = new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.55, emissive: 0x3a2a1c });
+  const palmo = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.08), pelle); palmo.position.z = 0.01; g.add(palmo);
+  const dito = (x, z, lung, r, rotY = 0) => {
+    const d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = rotY;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, lung, 8), pelle); m.rotation.x = Math.PI / 2; m.position.z = -lung / 2; d.add(m);
+    const punta = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), pelle); punta.position.z = -lung; d.add(punta);
+    g.add(d); return d;
+  };
+  dito(-0.012, -0.03, 0.08, 0.0085); dito(0.009, -0.03, 0.075, 0.008); dito(0.027, -0.028, 0.065, 0.0072);   // medio, anulare, mignolo
+  const indice = dito(-0.03, -0.03, 0.075, 0.0085);
+  const pollice = dito(-0.042, 0.02, 0.06, 0.0095, 0.9);
+  g.userData = { indice, pollice };
+  if (sinistra) g.scale.x = -1;
+  g.visible = false;
+  return g;
+}
+
 /** Controller stilizzato: impugnatura, anello superiore e grilletto. Il suo "davanti" e' -z. */
 function creaModelloController() {
   const g = new THREE.Group();
@@ -39,7 +72,14 @@ export function creaVisualiInput(renderer, scena) {
     grip.add(semplice);
     const modello = fabbrica.createControllerModel(grip);   // scarica il profilo giusto (pico-4...) dalla cartella locale
     grip.add(modello);
-    modelliVeri.push({ modello, semplice });
+    // Mano senza giunti (vedi manoSenzaGiunti): sostituisce il modello del controller quando l'input e' una mano
+    const manoS = { dx: creaManoSemplice(false), sx: creaManoSemplice(true) }; grip.add(manoS.dx, manoS.sx);
+    const ctrl = renderer.xr.getController(i);
+    ctrl.addEventListener('selectstart', () => { grip.userData.pizzico = true; });
+    ctrl.addEventListener('selectend', () => { grip.userData.pizzico = false; });
+    grip.addEventListener('connected', (e) => { grip.userData.sorgente = e.data; });
+    grip.addEventListener('disconnected', () => { grip.userData.sorgente = null; grip.userData.pizzico = false; });
+    modelliVeri.push({ modello, semplice, grip, manoS });
     scena.add(grip);
     // Mani: una sfera per articolazione (25), aggiornate da aggiorna()
     const mano = renderer.xr.getHand(i);
@@ -83,10 +123,24 @@ export function creaVisualiInput(renderer, scena) {
   const posPalmo = geoPalmo.attributes.position;
   const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(), mb = new THREE.Matrix4();
   return {
-    stato, visibili: true,
+    stato, visibili: true, modoInput: 'auto',
     aggiorna(frame) {
-      // Quando il modello vero e' pronto si nasconde quello stilizzato
-      for (const { modello, semplice } of modelliVeri) if (modello.motionController && modello.children.length > 0 && semplice.visible) semplice.visible = false;
+      // Quando il modello vero e' pronto si nasconde quello stilizzato; se l'input e' una mano senza giunti si disegna una mano
+      stato.maniSemplici = 0;
+      for (const { modello, semplice, grip, manoS } of modelliVeri) {
+        const src = grip.userData.sorgente, eMano = manoSenzaGiunti(src, this.modoInput);
+        if (eMano) stato.maniSemplici++;
+        const pronto = modello.motionController && modello.children.length > 0;
+        modello.visible = !eMano; semplice.visible = !eMano && !pronto;
+        const m = src?.handedness === 'left' ? manoS.sx : manoS.dx;
+        manoS.dx.visible = manoS.sx.visible = false; m.visible = eMano && this.visibili;
+        if (eMano) {   // pizzico: indice e pollice si chiudono un po'
+          const k = grip.userData.pizzico ? 1 : 0;
+          m.userData.indice.rotation.y = THREE.MathUtils.lerp(m.userData.indice.rotation.y, -0.35 * k, 0.3);
+          m.userData.indice.rotation.x = THREE.MathUtils.lerp(m.userData.indice.rotation.x, -0.6 * k, 0.3);
+          m.userData.pollice.rotation.y = THREE.MathUtils.lerp(m.userData.pollice.rotation.y, 0.9 - 0.6 * k, 0.3);
+        }
+      }
       const sess = renderer.xr.getSession && renderer.xr.getSession();
       const rif = renderer.xr.getReferenceSpace && renderer.xr.getReferenceSpace();
       let ns = 0, no = 0, nu = 0, h = 0, np = 0; stato.mani = 0;
