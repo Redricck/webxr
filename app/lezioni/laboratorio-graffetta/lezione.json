@@ -1,0 +1,21 @@
+{
+    "formato": 1,
+    "id": "laboratorio-graffetta",
+    "titolo": "La graffetta sull'acqua",
+    "materia": "Scienze",
+    "autore": "Riccardo",
+    "versione": 1,
+    "stato": "pubblicata",
+    "versioneAppMinima": "0.2.0",
+    "oggetti": [
+        { "id": "stanza", "tipo": "Stanza", "posizione": [0, 0, 1.5], "dimensioni": [7, 3, 7] },
+        { "id": "banco", "tipo": "Modello", "modello": "banco.glb", "posizione": [0, 0, 0], "rotazioneY": 180 },
+        { "id": "sedia", "tipo": "Modello", "modello": "sedia.glb", "posizione": [0, 0, -0.10], "rotazioneY": 180 },
+        { "id": "piano-banco", "tipo": "Collisore", "posizione": [0, 0.74, 0.62], "dimensioni": [1.78, 0.04, 0.84] },
+        { "id": "vasca", "tipo": "Vasca", "posizione": [0, 0.76, 0.50], "dimensioni": [0.36, 0, 0.26], "profondita": 0.05 },
+        { "id": "graffetta", "tipo": "Graffetta", "vasca": "vasca", "posizione": [-0.33, 0.766, 0.42] },
+        { "id": "sapone", "tipo": "Sapone", "vasca": "vasca", "posizione": [0.33, 0.7725, 0.42] },
+        { "id": "nitidezza", "tipo": "Pannello", "posizione": [-1.5, 1.45, 1.5], "dimensioni": [1.8, 0.7], "corpo": 0.5,
+          "testo": "<size=250%>Prova di nitidezza del testo</size>\nProva di nitidezza del testo\n<size=60%>Prova di nitidezza del testo</size>\n<size=40%>Prova di nitidezza del testo - \u00e0\u00e8\u00e9\u00ec\u00f2\u00f9</size>" }
+    ]
+}

@@ -1,0 +1,43 @@
+{
+  "formato": 1,
+  "generato": "2026-12-07T17:50:07Z",
+  "app": {
+    "versioneConsigliata": "0.2.5",
+    "versioneMinima": "0.2.0",
+    "apk": {
+      "versione": "0.2.5",
+      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.2.5/prototipo-0.2.5.apk",
+      "dimensione": 50794163,
+      "sha256": "38b29541c91d564c307edde6b2efa9e6d88a36e2b4374f52287a9d4a0ff523fb"
+    }
+  },
+  "lezioni": [
+    {
+      "id": "laboratorio-graffetta",
+      "titolo": "La graffetta sull'acqua",
+      "materia": "Scienze",
+      "autore": "Riccardo",
+      "versione": 1,
+      "stato": "pubblicata",
+      "versioneAppMinima": "0.2.0",
+      "cartella": "lezioni/laboratorio-graffetta/",
+      "file": [
+        {
+          "percorso": "lezione.json",
+          "dimensione": 1381,
+          "sha256": "150bbe535cfe3050e7cb2eddec1b4e20e475280ee5d9a5d0378e9b810f9b5887"
+        },
+        {
+          "percorso": "banco.glb",
+          "dimensione": 346840,
+          "sha256": "906c168d34d634c242ffb10eb0ef55a0b11d5a27b8bb9ffbb0840a8d55c769ee"
+        },
+        {
+          "percorso": "sedia.glb",
+          "dimensione": 72440,
+          "sha256": "851121372d284e5087b8e759aec36bbd3b4fd7db01919403a7ab84d794e207df"
+        }
+      ]
+    }
+  ]
+}
