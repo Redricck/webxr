@@ -5,7 +5,7 @@
     "materia": "Scienze",
     "autore": "Riccardo",
     "versione": 1,
-    "stato": "pubblicata",
+    "stato": "ritirata",
     "versioneAppMinima": "0.2.0",
     "oggetti": [
         { "id": "stanza", "tipo": "Stanza", "posizione": [0, 0, 1.5], "dimensioni": [7, 3, 7] },

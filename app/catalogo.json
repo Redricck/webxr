@@ -1,41 +1,85 @@
 {
   "formato": 1,
-  "generato": "2026-12-07T17:50:07Z",
+  "generato": "2026-12-09T09:59:17Z",
   "app": {
-    "versioneConsigliata": "0.2.5",
+    "versioneConsigliata": "0.6.1",
     "versioneMinima": "0.2.0",
     "apk": {
-      "versione": "0.2.5",
-      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.2.5/prototipo-0.2.5.apk",
-      "dimensione": 50794163,
-      "sha256": "38b29541c91d564c307edde6b2efa9e6d88a36e2b4374f52287a9d4a0ff523fb"
+      "versione": "0.6.1",
+      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.6.1/prototipo-0.6.1.apk",
+      "dimensione": 51985039,
+      "sha256": "230800d8f5238f95a893590b0239bd09bbefd6dc0ac2692e36cc3bfed84e4fa8"
     }
   },
   "lezioni": [
     {
-      "id": "laboratorio-graffetta",
-      "titolo": "La graffetta sull'acqua",
+      "id": "dna",
+      "titolo": "DNA: appaia le basi (bozza)",
       "materia": "Scienze",
       "autore": "Riccardo",
       "versione": 1,
       "stato": "pubblicata",
-      "versioneAppMinima": "0.2.0",
-      "cartella": "lezioni/laboratorio-graffetta/",
+      "versioneAppMinima": "0.5.0",
+      "cartella": "lezioni/dna/",
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 1381,
-          "sha256": "150bbe535cfe3050e7cb2eddec1b4e20e475280ee5d9a5d0378e9b810f9b5887"
+          "dimensione": 662,
+          "sha256": "6157409a652eb79460895091f4d5df939112d228810a08bf780452c7f3cfa564"
         },
         {
-          "percorso": "banco.glb",
-          "dimensione": 346840,
-          "sha256": "906c168d34d634c242ffb10eb0ef55a0b11d5a27b8bb9ffbb0840a8d55c769ee"
+          "percorso": "dna.json",
+          "dimensione": 1441,
+          "sha256": "23d7524ac5c063fce6f8ec698457ca58431d959d14b54176123a489107b91994"
+        }
+      ]
+    },
+    {
+      "id": "molecole",
+      "titolo": "Costruisci la molecola (bozza)",
+      "materia": "Scienze",
+      "autore": "Riccardo",
+      "versione": 1,
+      "stato": "pubblicata",
+      "versioneAppMinima": "0.4.0",
+      "cartella": "lezioni/molecole/",
+      "file": [
+        {
+          "percorso": "lezione.json",
+          "dimensione": 704,
+          "sha256": "4625ba141d89044d527e38d89bfd367ba55cc2dc5446831332c1dae55a55620b"
         },
         {
-          "percorso": "sedia.glb",
-          "dimensione": 72440,
-          "sha256": "851121372d284e5087b8e759aec36bbd3b4fd7db01919403a7ab84d794e207df"
+          "percorso": "elementi.json",
+          "dimensione": 875,
+          "sha256": "70ffffbf3c51c57f32edd5aa1f9b47827917d91c52b81c8610160b5932669134"
+        },
+        {
+          "percorso": "molecole.json",
+          "dimensione": 1897,
+          "sha256": "0ec1c8ae81e251053813ebbda11c92b4596f5489d4328f629e3dfadade463a6e"
+        }
+      ]
+    },
+    {
+      "id": "tavola-periodica",
+      "titolo": "Tavola periodica e legami (bozza)",
+      "materia": "Scienze",
+      "autore": "Riccardo",
+      "versione": 1,
+      "stato": "pubblicata",
+      "versioneAppMinima": "0.6.0",
+      "cartella": "lezioni/tavola-periodica/",
+      "file": [
+        {
+          "percorso": "lezione.json",
+          "dimensione": 695,
+          "sha256": "a20a8b464c1ad4bd2babcfcb779580434a977cc803a2f0b5239097c2966dfcad"
+        },
+        {
+          "percorso": "tavola.json",
+          "dimensione": 32041,
+          "sha256": "d32f563050c62c53ace4feaf2e1974cfc9d9c0464a3256a5be0db96e68b4c294"
         }
       ]
     }

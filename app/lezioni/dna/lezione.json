@@ -1,0 +1,16 @@
+{
+    "formato": 1,
+    "id": "dna",
+    "titolo": "DNA: appaia le basi (bozza)",
+    "materia": "Scienze",
+    "autore": "Riccardo",
+    "versione": 1,
+    "stato": "pubblicata",
+    "versioneAppMinima": "0.5.0",
+    "oggetti": [
+        { "id": "stanza", "tipo": "Stanza", "posizione": [0, 0, 1.5], "dimensioni": [7, 3, 7] },
+        { "id": "banco", "tipo": "Modello", "modello": "banco.glb", "posizione": [0, 0, 0], "rotazioneY": 180 },
+        { "id": "sedia", "tipo": "Modello", "modello": "sedia.glb", "posizione": [0, 0, -0.10], "rotazioneY": 180 },
+        { "id": "elica", "tipo": "ElicaDna", "posizione": [0, 1.02, 0.66], "file": "dna.json" }
+    ]
+}
