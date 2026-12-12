@@ -1,17 +1,79 @@
 {
   "formato": 1,
-  "generato": "2026-12-09T09:59:17Z",
+  "generato": "2026-12-12T09:37:56Z",
   "app": {
-    "versioneConsigliata": "0.6.1",
+    "versioneConsigliata": "0.8.4",
     "versioneMinima": "0.2.0",
     "apk": {
-      "versione": "0.6.1",
-      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.6.1/prototipo-0.6.1.apk",
-      "dimensione": 51985039,
-      "sha256": "230800d8f5238f95a893590b0239bd09bbefd6dc0ac2692e36cc3bfed84e4fa8"
+      "versione": "0.8.4",
+      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.8.4/prototipo-0.8.4.apk",
+      "dimensione": 52311667,
+      "sha256": "f8ab1dd03149207d1f808c3e1d931b3b148a0925de427cc589fb5bdaca7de42f"
     }
   },
   "lezioni": [
+    {
+      "id": "acqua",
+      "titolo": "L'acqua (bozza: paradosso, coesione, adesione, tensione, moneta, capillarità, sfida)",
+      "materia": "Scienze",
+      "autore": "Riccardo",
+      "versione": 12,
+      "stato": "pubblicata",
+      "versioneAppMinima": "0.7.4",
+      "cartella": "lezioni/acqua/",
+      "file": [
+        {
+          "percorso": "lezione.json",
+          "dimensione": 722,
+          "sha256": "6634b54dafea2dcc6efd2516be0da2d10129858fd5f2479657cce821a2b99698"
+        },
+        {
+          "percorso": "acqua.json",
+          "dimensione": 3908,
+          "sha256": "374302e519e261410e38f838493cce4eb86753370355550aed1238c01ff25d2f"
+        },
+        {
+          "percorso": "modelli/contagocce.glb",
+          "dimensione": 16544,
+          "sha256": "c8f7102623ede32653746a65f628052410afb63306b18f2fe2f0a91365f94ff5"
+        },
+        {
+          "percorso": "modelli/flacone.glb",
+          "dimensione": 26196,
+          "sha256": "60d768a4ea1e026fb681858362ddb4b21fddd9d675ccfdb5b6b142d2a9f21d1f"
+        },
+        {
+          "percorso": "modelli/graffetta.glb",
+          "dimensione": 19544,
+          "sha256": "9b7d45b1ac0646f70913e641dc0031be61e390e73f2c7bd98d6ac610f8d367fb"
+        },
+        {
+          "percorso": "modelli/insetto.glb",
+          "dimensione": 30176,
+          "sha256": "9db1b8fe4cb198ec8f9cba588fa5107b66f036ab3a3d94b5dfe73df0ceb25cc4"
+        },
+        {
+          "percorso": "modelli/spugna.glb",
+          "dimensione": 36592,
+          "sha256": "5aed3866e1cce5ae8f8e077a324aa4b528518867966dea13214202a0b35358de"
+        },
+        {
+          "percorso": "modelli/tubo.glb",
+          "dimensione": 21304,
+          "sha256": "00a2995b53870fb4c9fe5fc7feea9b9afd3776883802c890e61cc48727ec823e"
+        },
+        {
+          "percorso": "modelli/vaschetta.glb",
+          "dimensione": 12984,
+          "sha256": "c6fb3b3324c2d53b624057d0dc5ddf8fa08b9467b59a4697ee77d81a5ab86135"
+        },
+        {
+          "percorso": "modelli/zolletta.glb",
+          "dimensione": 18420,
+          "sha256": "139f4f54b4a6b2fb5c00585d5da004b0a47129acacec0bb532b8b23d856370bb"
+        }
+      ]
+    },
     {
       "id": "dna",
       "titolo": "DNA: appaia le basi (bozza)",
