@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installa Laboratorio VR sul Pico 4</title>
+<style>
+  :root { --fondo:#0f1720; --carta:#1b2733; --testo:#f4f7fa; --tenue:#b7c4d1; --azzurro:#5cc8ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:var(--testo); font:20px/1.5 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px; }
+  h1 { font-size:1.8rem; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:1.25rem; margin:32px 0 8px; }
+  p { margin:8px 0; }
+  li { margin-bottom:10px; }
+  a { color:var(--azzurro); }
+  .scarica { display:block; margin:24px 0 8px; padding:22px; border-radius:16px; background:var(--azzurro); color:#06131d;
+             font-size:1.6rem; font-weight:700; text-align:center; text-decoration:none; }
+  .scarica:hover, .scarica:focus { background:#9bdcff; }
+  .nota { color:var(--tenue); font-size:.9rem; }
+  .riquadro { background:var(--carta); border-radius:16px; padding:4px 20px; }
+  .stampa { display:none; }
+  @media print {
+    @page { margin:14mm; }
+    body { background:#fff; color:#000; font-size:12pt; }
+    main { padding:0; }
+    h2 { margin:16px 0 4px; }
+    .riquadro { background:none; padding:0; }
+    .scarica, .nota, .solo-schermo { display:none; }
+    .stampa { display:block; text-align:center; }
+    .stampa img { width:55mm; height:55mm; }
+    a { color:#000; text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Laboratorio VR per il Pico 4</h1>
+  <p>Lezioni di scienze in realtà virtuale. L'app si installa una volta sola; poi si aggiorna da sé.</p>
+
+  <div class="stampa">
+    <img src="qr-installazione.svg" alt="Codice QR con l'indirizzo di questa pagina">
+    <p>Nel browser del visore scrivi: <strong>redricck.github.io/webxr/app</strong></p>
+  </div>
+
+  <a class="scarica" id="scarica" href="https://github.com/Redricck/webxr/releases/latest">Scarica l'app</a>
+  <p class="nota" id="versione">Apri questa pagina con il browser del visore.</p>
+
+  <h2>Come si installa (la prima volta)</h2>
+  <div class="riquadro">
+    <ol>
+      <li>Nel visore apri il <strong>Browser</strong> e scrivi l'indirizzo <strong>redricck.github.io/webxr/app</strong>.</li>
+      <li>Premi <strong>Scarica l'app</strong> e aspetta la fine del download.</li>
+      <li>Apri il file scaricato (dall'elenco dei download del browser, oppure da <strong>Gestione file</strong>, cartella Download) e premi <strong>Installa</strong>.</li>
+      <li>Se il visore dice che non può installare app da questa origine, premi <strong>Impostazioni</strong>, attiva il permesso per le <strong>origini sconosciute</strong>, torna indietro e premi di nuovo <strong>Installa</strong>. Si fa una volta sola.</li>
+      <li>L'app si trova nella <strong>Libreria</strong>, sotto <strong>Origini sconosciute</strong>: si chiama <strong>Laboratorio VR (prototipo)</strong>.</li>
+    </ol>
+  </div>
+
+  <h2>Aggiornamenti</h2>
+  <p>Quando c'è una versione nuova, dentro l'app compare il pulsante <strong>Aggiorna app</strong>. La prima volta il visore chiede di permettere le origini sconosciute anche all'app: consenti e premi di nuovo Aggiorna.</p>
+
+  <h2 class="solo-schermo">Se non funziona</h2>
+  <p class="solo-schermo">Si può installare dal computer con il cavo USB: chiedi al docente responsabile dei visori.</p>
+
+  <p class="solo-schermo"><a href="#" id="stampa">Stampa il foglio con il codice QR</a></p>
+  <p class="nota">Questa pagina non usa cookie propri e non raccoglie dati.</p>
+</main>
+<script>
+  document.getElementById('stampa').addEventListener('click', e => { e.preventDefault(); window.print(); });
+  // Il link punta sempre alla versione pubblicata nel catalogo (quella che l'app usa per aggiornarsi).
+  fetch('catalogo.json', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(c => {
+      const apk = c.app.apk;
+      if (!apk.url) return;
+      document.getElementById('scarica').href = apk.url;
+      document.getElementById('versione').textContent =
+        'Versione ' + apk.versione + ', circa ' + Math.round(apk.dimensione / 1048576) + ' MB.';
+    })
+    .catch(() => {}); // senza catalogo resta il link all'ultima Release
+</script>
+</body>
+</html>
