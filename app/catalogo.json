@@ -1,14 +1,14 @@
 {
   "formato": 1,
-  "generato": "2026-12-12T09:37:56Z",
+  "generato": "2026-12-12T10:21:36Z",
   "app": {
-    "versioneConsigliata": "0.8.4",
+    "versioneConsigliata": "0.8.5",
     "versioneMinima": "0.2.0",
     "apk": {
-      "versione": "0.8.4",
-      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.8.4/prototipo-0.8.4.apk",
-      "dimensione": 52311667,
-      "sha256": "f8ab1dd03149207d1f808c3e1d931b3b148a0925de427cc589fb5bdaca7de42f"
+      "versione": "0.8.5",
+      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.8.5/prototipo-0.8.5.apk",
+      "dimensione": 55089359,
+      "sha256": "d36787b638a5a113f3103311467af0fc1e2ed3d039e35d870bbb7355e6a0698e"
     }
   },
   "lezioni": [
