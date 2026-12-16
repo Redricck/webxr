@@ -1,0 +1,14 @@
+{
+    "formato": 1,
+    "id": "base-scienze",
+    "titolo": "Contenuti di base: laboratorio e suoni (Scienze)",
+    "materia": "Moduli di base",
+    "autore": "Riccardo",
+    "versione": 1,
+    "stato": "pubblicata",
+    "versioneAppMinima": "0.12.0",
+    "suRichiesta": false,
+    "modulo": true,
+    "richiede": [],
+    "oggetti": []
+}

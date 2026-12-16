@@ -1,14 +1,14 @@
 {
   "formato": 1,
-  "generato": "2026-12-12T10:21:36Z",
+  "generato": "2026-12-16T20:22:11Z",
   "app": {
-    "versioneConsigliata": "0.8.5",
+    "versioneConsigliata": "0.14.0",
     "versioneMinima": "0.2.0",
     "apk": {
-      "versione": "0.8.5",
-      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.8.5/prototipo-0.8.5.apk",
-      "dimensione": 55089359,
-      "sha256": "d36787b638a5a113f3103311467af0fc1e2ed3d039e35d870bbb7355e6a0698e"
+      "versione": "0.14.0",
+      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.14.0/prototipo-0.14.0.apk",
+      "dimensione": 53311691,
+      "sha256": "e1ead8241dc7f84ea6634080fc7a08a62f0918904dc331af860f8fcd6ed29930"
     }
   },
   "lezioni": [
@@ -17,20 +17,28 @@
       "titolo": "L'acqua (bozza: paradosso, coesione, adesione, tensione, moneta, capillarità, sfida)",
       "materia": "Scienze",
       "autore": "Riccardo",
-      "versione": 12,
+      "versione": 13,
       "stato": "pubblicata",
       "versioneAppMinima": "0.7.4",
+      "livello": 1,
+      "uso": "commerciale",
+      "licenza": "© Riccardo Callà, tutti i diritti riservati",
       "cartella": "lezioni/acqua/",
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 722,
-          "sha256": "6634b54dafea2dcc6efd2516be0da2d10129858fd5f2479657cce821a2b99698"
+          "dimensione": 798,
+          "sha256": "f7b05797a7223fa0d1ee95505b4d5c5d781509784d3ba18cd1fe4ff43b85b66d"
         },
         {
           "percorso": "acqua.json",
           "dimensione": 3908,
           "sha256": "374302e519e261410e38f838493cce4eb86753370355550aed1238c01ff25d2f"
+        },
+        {
+          "percorso": "modelli/brocca.glb",
+          "dimensione": 23800,
+          "sha256": "e40b1c02f75d1d0630d99df3d70362d0e56602e9709ed8625431f21b26b3e2cc"
         },
         {
           "percorso": "modelli/contagocce.glb",
@@ -39,8 +47,8 @@
         },
         {
           "percorso": "modelli/flacone.glb",
-          "dimensione": 26196,
-          "sha256": "60d768a4ea1e026fb681858362ddb4b21fddd9d675ccfdb5b6b142d2a9f21d1f"
+          "dimensione": 17900,
+          "sha256": "ba08a30d8caa5422c199a59998fa9b42c053e0e0e2733cff64ef35241e2e24dd"
         },
         {
           "percorso": "modelli/graffetta.glb",
@@ -72,7 +80,36 @@
           "dimensione": 18420,
           "sha256": "139f4f54b4a6b2fb5c00585d5da004b0a47129acacec0bb532b8b23d856370bb"
         }
+      ],
+      "richiede": [
+        "base-scienze"
       ]
+    },
+    {
+      "id": "base-scienze",
+      "titolo": "Contenuti di base: laboratorio e suoni (Scienze)",
+      "materia": "Moduli di base",
+      "autore": "Riccardo",
+      "versione": 1,
+      "stato": "pubblicata",
+      "versioneAppMinima": "0.12.0",
+      "livello": 1,
+      "uso": "commerciale",
+      "licenza": "© Riccardo Callà, tutti i diritti riservati",
+      "cartella": "lezioni/base-scienze/",
+      "file": [
+        {
+          "percorso": "lezione.json",
+          "dimensione": 337,
+          "sha256": "ef96aeb1afa2eeaab4ee813c6ff0d6ddc4a4787927d7a0cfdfe271941bf3d4be"
+        },
+        {
+          "percorso": "modulo.bundle",
+          "dimensione": 4781978,
+          "sha256": "c3a9b6bc9dbe290f4e9909c18ecf7273fbe43be651283e7b5fed85a28b9ee3e5"
+        }
+      ],
+      "modulo": true
     },
     {
       "id": "dna",
@@ -82,18 +119,24 @@
       "versione": 1,
       "stato": "pubblicata",
       "versioneAppMinima": "0.5.0",
+      "livello": 1,
+      "uso": "commerciale",
+      "licenza": "© Riccardo Callà, tutti i diritti riservati",
       "cartella": "lezioni/dna/",
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 662,
-          "sha256": "6157409a652eb79460895091f4d5df939112d228810a08bf780452c7f3cfa564"
+          "dimensione": 738,
+          "sha256": "0764e9acd77a817f4e93e7d6371aa8d6217f54c1b8203d075287890eb6661c21"
         },
         {
           "percorso": "dna.json",
           "dimensione": 1441,
           "sha256": "23d7524ac5c063fce6f8ec698457ca58431d959d14b54176123a489107b91994"
         }
+      ],
+      "richiede": [
+        "base-scienze"
       ]
     },
     {
@@ -104,12 +147,15 @@
       "versione": 1,
       "stato": "pubblicata",
       "versioneAppMinima": "0.4.0",
+      "livello": 1,
+      "uso": "commerciale",
+      "licenza": "© Riccardo Callà, tutti i diritti riservati",
       "cartella": "lezioni/molecole/",
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 704,
-          "sha256": "4625ba141d89044d527e38d89bfd367ba55cc2dc5446831332c1dae55a55620b"
+          "dimensione": 780,
+          "sha256": "a58daf6032957903bf0239e534f361894679dc578bd5f9c4f84e60bd60f3c78d"
         },
         {
           "percorso": "elementi.json",
@@ -121,6 +167,9 @@
           "dimensione": 1897,
           "sha256": "0ec1c8ae81e251053813ebbda11c92b4596f5489d4328f629e3dfadade463a6e"
         }
+      ],
+      "richiede": [
+        "base-scienze"
       ]
     },
     {
@@ -131,18 +180,34 @@
       "versione": 1,
       "stato": "pubblicata",
       "versioneAppMinima": "0.6.0",
+      "livello": 2,
+      "uso": "commerciale-sa",
+      "licenza": "CC-BY-SA-3.0",
       "cartella": "lezioni/tavola-periodica/",
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 695,
-          "sha256": "a20a8b464c1ad4bd2babcfcb779580434a977cc803a2f0b5239097c2966dfcad"
+          "dimensione": 805,
+          "sha256": "f877cc8120b1c23b488e67901ef7811a549eed749096ac2e005474a4202c87bb"
+        },
+        {
+          "percorso": "NOTICE.md",
+          "dimensione": 408,
+          "sha256": "c16061730ef2f29764609831b1c5a849f1caa4039f0563ec3e0dca0f0e2eaf16"
         },
         {
           "percorso": "tavola.json",
-          "dimensione": 32041,
-          "sha256": "d32f563050c62c53ace4feaf2e1974cfc9d9c0464a3256a5be0db96e68b4c294"
+          "dimensione": 31975,
+          "sha256": "01a5025af479e2dfc0567b76442da6602dc6c2ecb55deea26dc7c6308449a64d"
+        },
+        {
+          "percorso": "terzeparti.json",
+          "dimensione": 318,
+          "sha256": "34cfabd3778b604d30e740e21b961a32190197abd82ff4e6a106b86c1c827212"
         }
+      ],
+      "richiede": [
+        "base-scienze"
       ]
     }
   ]

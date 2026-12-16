@@ -1,0 +1,12 @@
+{
+  "formato": 1,
+  "voci": [
+    {
+      "opera": "Dati degli elementi (Periodic-Table-JSON)",
+      "autore": "Bowserinator",
+      "licenza": "CC BY-SA 3.0",
+      "fonte": "https://github.com/Bowserinator/Periodic-Table-JSON",
+      "modifiche": "selezione dei campi, valenza calcolata, nomi italiani."
+    }
+  ]
+}
