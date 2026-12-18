@@ -1,6 +1,6 @@
 {
   "formato": 1,
-  "generato": "2026-12-16T20:22:11Z",
+  "generato": "2026-12-18T09:32:24Z",
   "app": {
     "versioneConsigliata": "0.14.0",
     "versioneMinima": "0.2.0",
@@ -171,6 +171,57 @@
       "richiede": [
         "base-scienze"
       ]
+    },
+    {
+      "id": "storia-teatro",
+      "titolo": "Ostia antica: il teatro",
+      "materia": "Storia",
+      "autore": "RICA",
+      "versione": 2,
+      "stato": "pubblicata",
+      "versioneAppMinima": "0.14.1",
+      "livello": 2,
+      "uso": "commerciale-sa",
+      "licenza": "CC-BY-SA-4.0",
+      "cartella": "lezioni/storia-teatro/",
+      "file": [
+        {
+          "percorso": "lezione.json",
+          "dimensione": 620,
+          "sha256": "766f0d9ee3ad4639d3a755560f67eac182c679857d433c1b346149bec7824a29"
+        },
+        {
+          "percorso": "NOTICE.md",
+          "dimensione": 2032,
+          "sha256": "33e9cfa2cde23f695a8db2867c60abb24491f50d4f6edac8cde002b06484a05e"
+        },
+        {
+          "percorso": "allora.glb",
+          "dimensione": 6244272,
+          "sha256": "af4365b73cb6440698e7afe7214449effb74f6164a7a8260e05801c48061c7cd"
+        },
+        {
+          "percorso": "immagini.bundle",
+          "dimensione": 75279656,
+          "sha256": "58c7bd475c2f06c6dbd62f0ee7fc2d9d35e0bda22d16dde6fa1daa48a3f72bdf"
+        },
+        {
+          "percorso": "luogo.json",
+          "dimensione": 317012,
+          "sha256": "39c029bb0269e453f92178ebf28edb3ca24b817491f39700b4a4918aab767cd5"
+        },
+        {
+          "percorso": "modello.glb",
+          "dimensione": 7804508,
+          "sha256": "d1676b0523c890c4aa4a52ad83f4d668989338115ff81d08314b2570b69eee65"
+        },
+        {
+          "percorso": "persone.glb",
+          "dimensione": 6916172,
+          "sha256": "1a792d109a2d4e7cd0a1436b693c5e401d1ff2dff63711436de5ab02dfac1619"
+        }
+      ],
+      "suRichiesta": true
     },
     {
       "id": "tavola-periodica",

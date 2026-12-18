@@ -1,0 +1,22 @@
+{
+    "formato":  1,
+    "id":  "storia-teatro",
+    "titolo":  "Ostia antica: il teatro",
+    "materia":  "Storia",
+    "autore":  "RICA",
+    "versione":  2,
+    "stato":  "pubblicata",
+    "versioneAppMinima":  "0.14.1",
+    "suRichiesta":  true,
+    "oggetti":  [
+                    {
+                        "id":  "luogo",
+                        "tipo":  "LuogoStorico",
+                        "file":  "luogo.json",
+                        "modello":  "modello.glb"
+                    }
+                ],
+    "livello":  2,
+    "uso":  "commerciale-sa",
+    "licenza":  "CC-BY-SA-4.0"
+}
