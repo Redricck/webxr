@@ -4,9 +4,10 @@
     "titolo":  "Ostia antica: il teatro",
     "materia":  "Storia",
     "autore":  "RICA",
-    "versione":  2,
+    "versione":  3,
+    "modificata": "2026-12-18",
     "stato":  "pubblicata",
-    "versioneAppMinima":  "0.14.1",
+    "versioneAppMinima":  "0.15.0",
     "suRichiesta":  true,
     "oggetti":  [
                     {

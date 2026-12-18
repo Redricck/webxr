@@ -1,14 +1,14 @@
 {
   "formato": 1,
-  "generato": "2026-12-18T09:32:24Z",
+  "generato": "2026-12-18T11:04:54Z",
   "app": {
-    "versioneConsigliata": "0.14.0",
+    "versioneConsigliata": "0.14.1",
     "versioneMinima": "0.2.0",
     "apk": {
-      "versione": "0.14.0",
-      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.14.0/prototipo-0.14.0.apk",
-      "dimensione": 53311691,
-      "sha256": "e1ead8241dc7f84ea6634080fc7a08a62f0918904dc331af860f8fcd6ed29930"
+      "versione": "0.14.1",
+      "url": "https://github.com/Redricck/webxr/releases/download/app-v0.14.1/prototipo-0.14.1.apk",
+      "dimensione": 53310839,
+      "sha256": "e02b0ad31bfd06210b185c9d8414dc90a948c5f8d6e2d25ebcbf2d4719b9d286"
     }
   },
   "lezioni": [
@@ -18,6 +18,8 @@
       "materia": "Scienze",
       "autore": "Riccardo",
       "versione": 13,
+      "modificata": "2026-12-16",
+      "impronta": "9136c39f4334379ee441d7d6c47fcd9271c34e850d6c9491d489700330cfe504",
       "stato": "pubblicata",
       "versioneAppMinima": "0.7.4",
       "livello": 1,
@@ -27,8 +29,8 @@
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 798,
-          "sha256": "f7b05797a7223fa0d1ee95505b4d5c5d781509784d3ba18cd1fe4ff43b85b66d"
+          "dimensione": 830,
+          "sha256": "386c9e14b9fc7302ea9335d5fe955f005491d0b47cfbd5264fe4cc0abe7ae2c9"
         },
         {
           "percorso": "acqua.json",
@@ -91,6 +93,8 @@
       "materia": "Moduli di base",
       "autore": "Riccardo",
       "versione": 1,
+      "modificata": "2026-12-15",
+      "impronta": "8f168bde60ef7b8109dc9106a80b0b432bdc2a6d9d06ac1a1c4ee1e4875387d9",
       "stato": "pubblicata",
       "versioneAppMinima": "0.12.0",
       "livello": 1,
@@ -100,8 +104,8 @@
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 337,
-          "sha256": "ef96aeb1afa2eeaab4ee813c6ff0d6ddc4a4787927d7a0cfdfe271941bf3d4be"
+          "dimensione": 369,
+          "sha256": "7d6c4f9bc2ce15e2cc86f426a29af061f0e3f936d99dfda46e130274768a04fe"
         },
         {
           "percorso": "modulo.bundle",
@@ -117,6 +121,8 @@
       "materia": "Scienze",
       "autore": "Riccardo",
       "versione": 1,
+      "modificata": "2026-12-15",
+      "impronta": "a84b2d34eb23a1ad8c0c7e28f33dea8e582c7971b570122001586c79b304dd63",
       "stato": "pubblicata",
       "versioneAppMinima": "0.5.0",
       "livello": 1,
@@ -126,8 +132,8 @@
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 738,
-          "sha256": "0764e9acd77a817f4e93e7d6371aa8d6217f54c1b8203d075287890eb6661c21"
+          "dimensione": 770,
+          "sha256": "f6ecf250ab9649d9d0a4619b0a4072ee053046ed6c402ddc9b8bf9928a63d80f"
         },
         {
           "percorso": "dna.json",
@@ -145,6 +151,8 @@
       "materia": "Scienze",
       "autore": "Riccardo",
       "versione": 1,
+      "modificata": "2026-12-15",
+      "impronta": "84fb0d5367cbf4d3a7cf0e0757d3ba73379c1205bf80171c488f242b70577185",
       "stato": "pubblicata",
       "versioneAppMinima": "0.4.0",
       "livello": 1,
@@ -154,8 +162,8 @@
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 780,
-          "sha256": "a58daf6032957903bf0239e534f361894679dc578bd5f9c4f84e60bd60f3c78d"
+          "dimensione": 812,
+          "sha256": "0d131ae5aaaa92875a0dbf3b89ed60754dfc9d91291646d3d23f95fcde012f2e"
         },
         {
           "percorso": "elementi.json",
@@ -177,9 +185,11 @@
       "titolo": "Ostia antica: il teatro",
       "materia": "Storia",
       "autore": "RICA",
-      "versione": 2,
+      "versione": 3,
+      "modificata": "2026-12-18",
+      "impronta": "ca341b906cf2fd09df8d664bf80c9cab8e8b8cc3794635a6345759eec233e13d",
       "stato": "pubblicata",
-      "versioneAppMinima": "0.14.1",
+      "versioneAppMinima": "0.15.0",
       "livello": 2,
       "uso": "commerciale-sa",
       "licenza": "CC-BY-SA-4.0",
@@ -187,8 +197,8 @@
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 620,
-          "sha256": "766f0d9ee3ad4639d3a755560f67eac182c679857d433c1b346149bec7824a29"
+          "dimensione": 653,
+          "sha256": "0fa89167916e3d99b89001f517f6888c0ab3a16b6c749883f2caf94d4bf7af74"
         },
         {
           "percorso": "NOTICE.md",
@@ -229,6 +239,8 @@
       "materia": "Scienze",
       "autore": "Riccardo",
       "versione": 1,
+      "modificata": "2026-12-15",
+      "impronta": "cce58a0fce79e89c6b1fad24ca4f012b52b01da9124104f2a521466fc402ba83",
       "stato": "pubblicata",
       "versioneAppMinima": "0.6.0",
       "livello": 2,
@@ -238,8 +250,8 @@
       "file": [
         {
           "percorso": "lezione.json",
-          "dimensione": 805,
-          "sha256": "f877cc8120b1c23b488e67901ef7811a549eed749096ac2e005474a4202c87bb"
+          "dimensione": 837,
+          "sha256": "6666ec4fb802f261baee8e51419ea9a215cce0f0ded0c03017d2e5819c82147d"
         },
         {
           "percorso": "NOTICE.md",
